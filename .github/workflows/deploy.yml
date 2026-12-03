@@ -59,6 +59,8 @@ jobs:
     needs: image
     runs-on: ubuntu-24.04
     environment: core-01
+    # A deploy takes under a minute; never let a stuck runner hold the deploy queue for hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -111,3 +113,10 @@ jobs:
           ssh "$TARGET" bash "$DIR/deploy.sh" "$IMAGE" || rc=$?
           ssh "$TARGET" docker logout ghcr.io
           exit $rc
+      - name: Stop Tailscale
+        # tailscaled keeps running after the last step, and the runner then waits ~15 min before it closes the
+        # job, holding the next deploy in the queue. Log out (removes the ephemeral node) and stop it.
+        if: always()
+        run: |
+          sudo tailscale logout || true
+          sudo pkill -x tailscaled || true
