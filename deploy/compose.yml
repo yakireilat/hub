@@ -13,6 +13,8 @@ services:
         required: false
     environment:
       HUB_DATA_DIR: /data
+      # Keeps V8's heap well inside mem_limit, so it collects garbage before the container nears 256m.
+      NODE_OPTIONS: --max-old-space-size=160
     volumes:
       - ./data:/data
     networks:

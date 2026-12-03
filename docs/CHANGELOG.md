@@ -27,3 +27,4 @@
 - Phase 7a: API for system users — scoped, expiring tokens (hashed in hub.db, shown once), a guard and audit log on every /api/v1 call, Settings → API to create, revoke and audit them, OpenAPI at /api/v1/openapi.json, and an nginx snippet for hub-api.mesh.net.
 - Phase 8a: installable hub — web app manifest (sent with credentials so Authelia lets it through), home-screen icons from the tokens, iPhone full-screen tags, tab bar above the home indicator, and an offline page when the hub can't be reached; API for system users left unexposed for now.
 - Synced from core-01 (source of truth): Finance and Jellystat in hub.yaml; the live Hub TV and mesh.net nginx blocks in deploy/nginx.
+- Step 0: no sample notes in the real hub (Today, palette, TV); deploy refuses to overwrite a hub.yaml edited on core-01; deploy backups include a consistent VACUUM INTO copy of hub.db; Node heap capped at 160 MB; a contract test for the Today JSON the TV reads.

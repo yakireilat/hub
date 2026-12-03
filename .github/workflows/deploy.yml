@@ -61,6 +61,9 @@ jobs:
     environment: core-01
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The previous commit's hub.yaml, for the drift check below.
+          fetch-depth: 0
       - uses: tailscale/github-action@v3
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
@@ -82,8 +85,20 @@ jobs:
             ssh-keyscan -T 15 "${TARGET#*@}" > ~/.ssh/known_hosts
           fi
           ssh -o BatchMode=yes "$TARGET" true
+      - name: Refuse to overwrite hub.yaml edited on core-01
+        # core-01 is the source of truth. A live hub.yaml that matches neither this commit's nor the previous
+        # deploy's copy was edited by hand there: copy it into the repo first, or this deploy would undo it.
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          ssh "$TARGET" cat "$DIR/data/hub.yaml" > live.yaml || { echo "no live hub.yaml yet"; exit 0; }
+          cmp -s live.yaml deploy/hub.yaml && exit 0
+          if [ -n "$BEFORE" ] && git show "$BEFORE:deploy/hub.yaml" 2>/dev/null | cmp -s - live.yaml; then exit 0; fi
+          echo "::error::hub.yaml on core-01 has changes that aren't in the repo. Copy it into deploy/hub.yaml and push."
+          diff -u deploy/hub.yaml live.yaml || true
+          exit 1
       - name: Copy compose, deploy script and hub.yaml
-        # hub.yaml in the repo is the source of truth; services added in the UI live in hub.db, not here.
+        # Services added in the UI live in hub.db, not here.
         run: |
           scp deploy/compose.yml deploy/deploy.sh "$TARGET:$DIR/"
           scp deploy/hub.yaml "$TARGET:$DIR/data/hub.yaml"

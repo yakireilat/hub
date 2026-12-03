@@ -21,6 +21,9 @@ describe("hub.db", () => {
       { id: "jellyfin", name: "Jellyfin", url: "https://media.mesh.net", health: "https://media.mesh.net/health", node: "niflheim", slow_ms: 2000, origin: "ui", deleted: false },
       { id: "gitea", name: "Gitea", url: "https://git.mesh.net", node: "core-01", slow_ms: 1500, origin: "yaml", deleted: false },
     ]);
+    // Windows can't delete the temp folder while the file is open.
+    db.close();
+    again.close();
   });
 
   it("keeps and clears settings", () => {

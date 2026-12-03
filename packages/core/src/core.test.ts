@@ -6,7 +6,7 @@ import { createHub } from "./hub";
 import type { Item } from "./item";
 import { parseQuery } from "./query";
 import { applyRules } from "./rules";
-import { verdict } from "./today";
+import { buildToday, verdict } from "./today";
 
 const item = (over: Partial<Item>): Item => ({
   id: "x:1",
@@ -111,5 +111,13 @@ describe("createHub", () => {
     const [cmd] = await createHub([withOpen]).commands();
     expect(cmd?.action).toBeUndefined();
     expect(cmd?.href).toBe("https://example.test");
+  });
+});
+
+// The TV (http://10.100.102.42/api/v1/today) parses this JSON itself: changing its keys breaks it.
+describe("Today contract", () => {
+  it("keeps the keys the TV reads", () => {
+    expect(Object.keys(buildToday([])).sort()).toEqual(["agenda", "fyi", "needs", "notes", "runs", "services", "verdict"]);
+    expect(Object.keys(buildToday([]).runs).sort()).toEqual(["failed", "ok", "total"]);
   });
 });
