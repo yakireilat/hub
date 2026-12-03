@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Runs on core-01 in /mesh/data/hub.
 #
-#   deploy.sh <image>    Deploy: make a rollback point, put incoming/ files in place, start <image>, wait
-#                        for it to be healthy, and roll back by itself if it isn't.
-#   deploy.sh --done     The deploy was checked and works: remove the rollback point.
-#   deploy.sh --rollback Go back to the rollback point's image, compose.yml and hub.yaml (its hub.db copy
-#                        stays until --done, in case the data must go back too).
+#   deploy.sh <image>    Deploy: make a rollback point, put incoming/ files in place, start <image> and wait
+#                        for it to be healthy. Healthy: the rollback point is removed. Not: it rolls back
+#                        by itself and keeps the point.
+#   deploy.sh --rollback Go back to a kept rollback point's image, compose.yml and hub.yaml (its hub.db
+#                        copy stays, in case the data must go back too; --done removes it).
+#   deploy.sh --done     Remove a kept rollback point.
 #
-# One rollback point at a time, in rollback/: the image, compose.yml and hub.yaml from before the change,
-# plus hub.db as it was (a consistent VACUUM INTO copy). It stays until --done or --rollback.
+# The rollback point, in rollback/: the image, compose.yml and hub.yaml from before the change, plus hub.db
+# as it was (a consistent VACUUM INTO copy). Older versions live in git and GHCR.
 # The Deploy workflow copies the new compose.yml and hub.yaml to incoming/ and this script to here.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -66,7 +67,7 @@ new=$1
 prev=$(cat .image 2>/dev/null || true)
 mkdir -p data
 
-# A rollback point that was never confirmed: this deploy replaces it, as the running state is now the baseline.
+# A point kept by a failed deploy is replaced: the running state is the baseline now.
 rm -rf rollback && mkdir rollback
 echo "$prev" > rollback/image
 cp compose.yml rollback/compose.yml
@@ -83,8 +84,9 @@ rmdir incoming 2>/dev/null || true
 
 if up "$new"; then
   echo "$new" > .image
-  echo "deployed $new; check it, then: bash deploy.sh --done (or --rollback)"
-  notify "Hub deployed" "info" "${new##*:} is live on core-01. Rollback point kept until it's confirmed."
+  rm -rf rollback
+  echo "deployed $new"
+  notify "Hub deployed" "info" "${new##*:} is live on core-01."
   exit 0
 fi
 

@@ -4,11 +4,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CommandPalette } from "@/components/palette/CommandPalette";
-import { NAV, SPACES } from "@/lib/nav";
+import { NAV } from "@/lib/nav";
+import { Icon } from "./icons";
 import { useHub } from "./HubProvider";
 import { ThemeToggle } from "./ThemeToggle";
 
-const MOBILE_TABS = ["today", "calendar", "inbox", "automations"];
+const MOBILE_TABS = ["today", "inbox", "calendar", "services"];
 
 function typing(target: EventTarget | null) {
   const el = target as HTMLElement | null;
@@ -59,67 +60,66 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
-      <nav aria-label="Main" className="hidden w-60 flex-none flex-col gap-1 border-r border-divider bg-rail px-3 py-5 md:flex">
-        <div className="flex items-center gap-2.5 px-2.5 pb-4 pt-1">
-          <div className="flex size-7 items-center justify-center rounded-lg bg-accent font-bold text-on-accent">H</div>
-          <div className="flex flex-col">
-            <span className="font-semibold">Hub</span>
-            <span className="font-mono text-[11px] text-muted">hub.mesh.net</span>
-          </div>
+      <nav
+        aria-label="Main"
+        className="material sticky top-0 hidden h-dvh w-60 flex-none flex-col gap-0.5 border-r border-divider px-3 py-4 md:flex"
+      >
+        <div className="flex items-center gap-2.5 px-2 pb-5 pt-1">
+          <div className="flex size-8 items-center justify-center rounded-[9px] bg-accent text-[15px] font-semibold text-on-accent">H</div>
+          <span className="text-[15px] font-semibold">Hub</span>
         </div>
         {NAV.map((n) => (
           <Link
             key={n.slug}
             href={n.href}
             aria-current={active(n.href) ? "page" : undefined}
-            className={`flex min-h-10 items-center justify-between rounded-lg px-2.5 ${
-              active(n.href) ? "bg-raised text-fg" : "text-fg-soft hover:bg-raised/60"
+            title={`g ${n.key}`}
+            className={`flex min-h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] ${
+              active(n.href) ? "bg-accent/15 font-medium text-fg" : "text-fg-soft hover:bg-raised/70"
             }`}
           >
-            <span>{n.label}</span>
-            <span className="font-mono text-[11px] text-muted">
-              {n.slug === "inbox" && needsCount > 0 ? needsCount : `g ${n.key}`}
-            </span>
+            <Icon name={n.slug} size={18} className="text-accent" />
+            <span className="flex-1">{n.label}</span>
+            {n.slug === "inbox" && needsCount > 0 && <span className="text-[13px] tabular-nums text-muted">{needsCount}</span>}
           </Link>
-        ))}
-        <div className="label-caps mt-4 px-2.5 pb-1 text-[11px]!">Spaces</div>
-        {SPACES.map((s) => (
-          <span key={s.id} className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-fg-soft">
-            <span aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: s.color }} />
-            {s.label}
-          </span>
         ))}
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-divider px-4 py-3 md:px-7">
+        <header className="material sticky top-0 z-20 flex items-center gap-2 border-b border-divider px-4 py-2 md:px-8">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex min-h-11 min-w-0 max-w-xl flex-1 items-center justify-between gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-left text-muted"
+            className="flex min-h-9 min-w-0 max-w-md flex-1 items-center gap-2 rounded-[10px] bg-raised/80 px-2.5 text-left text-muted"
           >
-            <span className="truncate">Search or run a command…</span>
-            <kbd className="hidden rounded-[5px] border border-line px-1.5 py-0.5 font-mono text-xs md:inline">⌘K</kbd>
+            <Icon name="search" size={16} />
+            <span className="flex-1 truncate">Search or run a command…</span>
+            <kbd className="hidden font-sans text-xs md:inline">⌘K</kbd>
           </button>
           <div className="ml-auto" />
           <ThemeToggle />
-          <div role="img" aria-label="Signed in as Yakir" className="flex size-9 items-center justify-center rounded-full bg-line font-semibold">
-            Y
-          </div>
         </header>
-        <main className="w-full max-w-[1180px] flex-1 px-4 pb-28 pt-6 md:px-7 md:pb-10">{children}</main>
+        <main className="w-full max-w-[1120px] flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-8">{children}</main>
       </div>
 
-      <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-divider bg-rail px-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden">
-        {NAV.filter((n) => MOBILE_TABS.includes(n.slug)).map((n) => (
+      <nav
+        aria-label="Tabs"
+        className="material fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-divider px-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+      >
+        {MOBILE_TABS.map((slug) => NAV.find((n) => n.slug === slug)!).map((n) => (
           <Link
             key={n.slug}
             href={n.href}
             aria-current={active(n.href) ? "page" : undefined}
-            className={`flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] ${active(n.href) ? "text-accent-soft" : "text-muted"}`}
+            className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active(n.href) ? "text-accent" : "text-muted"}`}
           >
-            <span aria-hidden="true" className={`h-[3px] w-5 rounded-sm ${active(n.href) ? "bg-accent" : "bg-transparent"}`} />
-            {n.slug === "automations" ? "Runs" : n.label}
+            <Icon name={n.slug} size={24} />
+            {n.label}
+            {n.slug === "inbox" && needsCount > 0 && (
+              <span className="absolute left-1/2 top-0.5 ml-2 min-w-[18px] rounded-full bg-st-failed px-1 text-center text-[11px] leading-[18px] text-white">
+                {needsCount}
+              </span>
+            )}
           </Link>
         ))}
       </nav>
