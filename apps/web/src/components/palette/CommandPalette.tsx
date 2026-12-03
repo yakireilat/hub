@@ -109,18 +109,19 @@ export function CommandPalette({
       label="Command palette"
       shouldFilter={false}
       overlayClassName="fixed inset-0 z-40 bg-black/30"
-      contentClassName="fixed inset-x-3 top-[12vh] z-50 mx-auto max-w-[680px] overflow-hidden rounded-[22px] border border-line bg-surface/90 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-2xl backdrop-saturate-150"
+      contentClassName="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] md:inset-x-3 md:bottom-auto md:top-[12vh] md:mx-auto md:max-w-[640px] md:rounded-[22px] md:border md:border-line md:bg-surface/90 md:pt-0 md:shadow-[0_24px_80px_rgba(0,0,0,0.35)] md:backdrop-blur-2xl md:backdrop-saturate-150"
     >
-      <div className="flex min-h-15 items-center gap-3 border-b border-divider px-4">
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-muted">
+      <div className="flex items-center gap-3 px-3 pb-2 pt-3">
+        <label className="flex min-h-11 flex-1 items-center gap-2 rounded-[12px] bg-raised px-3">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-none text-muted">
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
         </svg>
         <Command.Input
           value={raw}
           onValueChange={setRaw}
-          placeholder="Search or run…  > actions  # notes  @ calendar  / services"
-          className="min-h-14 flex-1 bg-transparent text-xl text-fg outline-none placeholder:text-muted focus-visible:outline-none"
+          placeholder="Search or run a command"
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-[17px] text-fg outline-none placeholder:text-muted focus-visible:outline-none"
           onKeyDown={(e) => {
             if (e.key === "Tab") {
               e.preventDefault();
@@ -129,10 +130,14 @@ export function CommandPalette({
             }
           }}
         />
-        <kbd className="font-sans text-xs text-muted">esc</kbd>
+        <kbd className="hidden flex-none font-sans text-xs text-muted md:inline">esc</kbd>
+        </label>
+        <button type="button" onClick={close} className="min-h-11 text-[17px] text-accent md:hidden">
+          Cancel
+        </button>
       </div>
 
-      <div role="tablist" aria-label="Scope" className="flex flex-wrap gap-2 border-b border-divider px-4 py-3">
+      <div role="tablist" aria-label="Scope" className="flex gap-2 overflow-x-auto border-b border-divider px-3 pb-3 [scrollbar-width:none]">
         {SCOPES.map((s) => (
           <button
             key={s.scope}
@@ -140,23 +145,23 @@ export function CommandPalette({
             role="tab"
             aria-selected={scope === s.scope}
             onClick={() => setScope(s.scope)}
-            className={`min-h-9 rounded-full border px-3 text-[13px] ${
-              scope === s.scope ? "border-accent bg-accent/10 text-accent-soft" : "border-line text-fg-soft"
+            className={`min-h-8 flex-none whitespace-nowrap rounded-full px-3 text-[13px] font-medium ${
+              scope === s.scope ? "bg-accent text-on-accent" : "bg-raised text-fg-soft"
             }`}
           >
-            {s.prefix && <span className="font-mono">{s.prefix} </span>}
+            {s.prefix && <span className="hidden opacity-60 md:inline">{s.prefix} </span>}
             {s.label}
           </button>
         ))}
       </div>
 
-      <Command.List className="max-h-[56vh] overflow-y-auto py-2">
+      <Command.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2 md:max-h-[52vh]">
         <Command.Empty className="px-5 py-6 text-muted">Nothing matches “{text}”.</Command.Empty>
         {groups.map((g) => (
           <Command.Group
             key={g.scope}
             heading={g.label}
-            className="[&_[cmdk-group-heading]]:label-caps [&_[cmdk-group-heading]]:px-5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5"
+            className="[&_[cmdk-group-heading]]:label-caps [&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5"
           >
             {g.items.map((c) => (
               <Command.Item
@@ -168,13 +173,13 @@ export function CommandPalette({
                 }}
                 className="group mx-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] px-2.5 data-[selected=true]:bg-accent/15"
               >
-                <span aria-hidden="true" className={`flex size-7 items-center justify-center rounded-[7px] bg-raised font-mono text-xs ${g.tone}`}>
+                <span aria-hidden="true" className={`flex size-7 flex-none items-center justify-center rounded-[8px] bg-raised text-xs ${g.tone}`}>
                   {g.icon}
                 </span>
                 <span className="min-w-0 flex-1 truncate">
                   <Highlight label={c.label} text={text} />
                 </span>
-                <span className="hidden font-mono text-xs text-muted group-data-[selected=true]:inline">
+                <span className="hidden text-xs text-muted md:group-data-[selected=true]:inline">
                   {c.action ? "↵ run" : "↵ open"}
                 </span>
               </Command.Item>
@@ -183,10 +188,10 @@ export function CommandPalette({
         ))}
       </Command.List>
 
-      <div className="flex flex-wrap gap-4 border-t border-divider px-4 py-3 text-xs text-muted">
-        <span><kbd className="font-mono">↑↓</kbd> move</span>
-        <span><kbd className="font-mono">tab</kbd> scope</span>
-        <span><kbd className="font-mono">⌘↵</kbd> open in source</span>
+      <div className="hidden gap-4 border-t border-divider px-4 py-2.5 text-xs text-muted md:flex">
+        <span><kbd className="font-sans">↑↓</kbd> move</span>
+        <span><kbd className="font-sans">tab</kbd> scope</span>
+        <span><kbd className="font-sans">⌘↵</kbd> open in source</span>
         <span className="ml-auto">{groups.reduce((n, g) => n + g.items.length, 0)} results</span>
       </div>
     </Command.Dialog>

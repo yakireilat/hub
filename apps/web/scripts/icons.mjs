@@ -4,15 +4,19 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
 
-const ACCENT = "#0A84FF"; // packages/tokens color.dark.accent
-const ON_ACCENT = "#FFFFFF"; // packages/tokens color.dark.onAccent
 const out = path.join(import.meta.dirname, "../public/icons");
 mkdirSync(out, { recursive: true });
 
-/** The rail's mark: a bold H on the accent. `full` fills the square (iOS and maskable icons crop corners themselves). */
+// The mesh mark: six nodes in a ring, each linked to the hub at the centre. Keep in sync with Logo in
+// src/components/shell/icons.tsx.
+const MARK = `<path d="M256 106 L386 181 L386 331 L256 406 L126 331 L126 181Z" fill="none" stroke="#fff" stroke-width="18" stroke-linejoin="round" opacity="0.55"/><path d="M256 256L256 106 M256 256L386 181 M256 256L386 331 M256 256L256 406 M256 256L126 331 M256 256L126 181" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity="0.8"/><g fill="#fff"><circle cx="256" cy="106" r="30"/><circle cx="386" cy="181" r="30"/><circle cx="386" cy="331" r="30"/><circle cx="256" cy="406" r="30"/><circle cx="126" cy="331" r="30"/><circle cx="126" cy="181" r="30"/><circle cx="256" cy="256" r="50"/></g>`;
+
+/** The mark on a system-blue tile. `full` fills the square and shrinks the mark into the safe zone (iOS and
+ * maskable icons crop corners themselves). */
 const svg = (full) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="${full ? 0 : 112}" fill="${ACCENT}"/>
-  <path fill="${ON_ACCENT}" d="M${full ? "178 160h52v76h52v-76h52v192h-52v-72h-52v72h-52z" : "150 118h64v104h84V118h64v276h-64V280h-84v114h-64z"}"/>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D9BFF"/><stop offset="1" stop-color="#0062D6"/></linearGradient></defs>
+  <rect width="512" height="512" rx="${full ? 0 : 114}" fill="url(#g)"/>
+  <g transform="translate(256 256) scale(${full ? 0.78 : 0.86}) translate(-256 -256)">${MARK}</g>
 </svg>`;
 
 writeFileSync(path.join(out, "icon.svg"), svg(false));

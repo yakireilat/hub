@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CommandPalette } from "@/components/palette/CommandPalette";
 import { NAV } from "@/lib/nav";
-import { Icon } from "./icons";
+import { Icon, Logo } from "./icons";
 import { useHub } from "./HubProvider";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -65,8 +65,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="material sticky top-0 hidden h-dvh w-60 flex-none flex-col gap-0.5 border-r border-divider px-3 py-4 md:flex"
       >
         <div className="flex items-center gap-2.5 px-2 pb-5 pt-1">
-          <div className="flex size-8 items-center justify-center rounded-[9px] bg-accent text-[15px] font-semibold text-on-accent">H</div>
-          <span className="text-[15px] font-semibold">Hub</span>
+          <Logo size={34} />
+          <span className="flex flex-col leading-tight">
+            <span className="text-[15px] font-semibold">Hub</span>
+            <span className="text-[12px] text-muted">Mesh control center</span>
+          </span>
         </div>
         {NAV.map((n) => (
           <Link
