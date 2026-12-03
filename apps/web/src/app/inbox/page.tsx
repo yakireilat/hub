@@ -50,7 +50,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
             type="button"
             disabled={pending}
             onClick={() => run(() => client.unsnooze(item.id))}
-            className="min-h-11 rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised disabled:opacity-60"
+            className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
           >
             Unsnooze
           </button>
@@ -60,7 +60,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
               type="button"
               disabled={pending}
               onClick={() => run(() => client.snooze(item.id, Date.now() + 3_600_000))}
-              className="min-h-11 rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised disabled:opacity-60"
+              className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
             >
               Snooze 1 h
             </button>
@@ -68,7 +68,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
               type="button"
               disabled={pending}
               onClick={() => run(() => client.snooze(item.id, tomorrowMorning(new Date())))}
-              className="min-h-11 rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised disabled:opacity-60"
+              className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
             >
               Until tomorrow 09:00
             </button>
@@ -78,12 +78,12 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
           href={item.href}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-11 items-center rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised"
+          className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider"
         >
           Open in {sourceName(item.source)}
         </a>
       </div>
-      <section aria-labelledby="why" className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-4">
+      <section aria-labelledby="why" className="flex flex-col gap-1.5 rounded-[18px] bg-surface p-4">
         <h3 id="why" className="label-caps">
           Why it&apos;s here
         </h3>
@@ -126,7 +126,7 @@ export default function InboxPage() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface p-4">
+      <p role="alert" className="rounded-[18px] bg-surface p-4">
         <span className="text-st-failed">■ Can&apos;t reach the hub.</span> <span className="text-muted">{error}</span>
       </p>
     );
@@ -179,7 +179,7 @@ export default function InboxPage() {
       <div className="flex flex-wrap items-start gap-5">
         <section aria-label="Inbox items" className="flex min-w-0 flex-[1_1_420px] flex-col gap-1">
           {shown.length === 0 ? (
-            <p className="rounded-xl border border-line bg-surface p-4 text-muted">
+            <p className="rounded-[18px] bg-surface p-4 text-muted">
               {tab === "needs_action" ? (
                 <>
                   <span className="text-st-up">● All clear.</span> Nothing needs you.

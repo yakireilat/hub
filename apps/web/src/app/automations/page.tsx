@@ -71,7 +71,7 @@ function Workflow({ w, onChanged }: { w: WorkflowView; onChanged: () => void }) 
                 type="button"
                 disabled={pending}
                 onClick={() => run(() => act(`n8n:exec:${last.id}`, "retry"))}
-                className="min-h-11 rounded-lg bg-accent px-3.5 text-[13px] font-semibold text-on-accent disabled:opacity-60"
+                className="min-h-11 rounded-full bg-accent hover:bg-accent-soft px-3.5 text-[13px] font-semibold text-on-accent disabled:opacity-60"
               >
                 Retry
               </button>
@@ -82,11 +82,11 @@ function Workflow({ w, onChanged }: { w: WorkflowView; onChanged: () => void }) 
               aria-label={`${w.name}: ${w.active ? "switch off" : "switch on"}`}
               disabled={pending}
               onClick={() => run(() => client.setWorkflowActive(w.id, !w.active))}
-              className="min-h-11 rounded-lg border border-line px-3 text-[13px] text-fg hover:bg-raised disabled:opacity-60"
+              className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider disabled:opacity-60"
             >
               {w.active ? "Switch off" : "Switch on"}
             </button>
-            <a href={w.href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-[13px] text-fg hover:bg-raised">
+            <a href={w.href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider">
               Open
             </a>
           </>
@@ -116,7 +116,7 @@ export default function AutomationsPage() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface p-4">
+      <p role="alert" className="rounded-[18px] bg-surface p-4">
         <span className="text-st-failed">■ Can&apos;t reach the hub.</span> <span className="text-muted">{error}</span>
       </p>
     );
@@ -149,13 +149,13 @@ export default function AutomationsPage() {
         </p>
       )}
       {data.error && (
-        <p role="alert" className="rounded-xl border border-line bg-surface p-4 text-[13px]">
+        <p role="alert" className="rounded-[18px] bg-surface p-4 text-[13px]">
           <span className="text-st-failed">■ n8n didn&apos;t answer:</span> <span className="text-muted">{data.error}</span>
         </p>
       )}
 
       {wf.length > 0 && (
-        <section aria-label="Workflows" className="flex flex-col rounded-xl border border-line bg-surface px-4 py-2">
+        <section aria-label="Workflows" className="flex flex-col rounded-[18px] bg-surface px-4 py-2">
           {wf.map((w) => (
             <Workflow key={w.id} w={w} onChanged={() => void reload()} />
           ))}

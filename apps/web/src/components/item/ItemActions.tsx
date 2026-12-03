@@ -19,7 +19,7 @@ export function ItemActions({ itemId, actions, href }: { itemId: string; actions
             href={href}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised"
+            className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider"
           >
             {a.label}
           </a>
@@ -31,8 +31,8 @@ export function ItemActions({ itemId, actions, href }: { itemId: string; actions
             onClick={() => start(async () => toast(await act(itemId, a.id)))}
             className={
               a.primary
-                ? "min-h-11 rounded-lg bg-accent px-3.5 text-sm font-semibold text-on-accent disabled:opacity-60"
-                : "min-h-11 rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised disabled:opacity-60"
+                ? "min-h-11 rounded-full bg-accent hover:bg-accent-soft px-3.5 text-sm font-semibold text-on-accent disabled:opacity-60"
+                : "min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
             }
           >
             {a.label}

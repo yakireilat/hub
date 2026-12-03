@@ -9,7 +9,7 @@ import { auditItem, tokenItem, tokenState } from "@/components/settings/tokens";
 import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 
-const BTN = "min-h-11 rounded-lg border border-line px-3 text-[13px] text-fg hover:bg-raised";
+const BTN = "min-h-11 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent hover:bg-divider";
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 function Settings() {
@@ -39,7 +39,7 @@ function Settings() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface p-4">
+      <p role="alert" className="rounded-[18px] bg-surface p-4">
         <span className="text-st-failed">■ Can&apos;t reach the hub.</span> <span className="text-muted">{error}</span>
       </p>
     );
@@ -87,7 +87,7 @@ function Settings() {
           />
         )}
 
-        <div id="tokens" className="flex flex-col rounded-xl border border-line bg-surface px-4 py-1">
+        <div id="tokens" className="flex flex-col rounded-[18px] bg-surface px-4 py-1">
           {shown.length === 0 && <p className="py-3 text-[13px] text-muted">No tokens yet. Create one for each system that should reach the hub.</p>}
           {shown.map((t) => (
             <Item
@@ -135,7 +135,7 @@ function Settings() {
             Refresh
           </button>
         </div>
-        <div className="flex flex-col rounded-xl border border-line bg-surface px-4 py-1">
+        <div className="flex flex-col rounded-[18px] bg-surface px-4 py-1">
           {data.audit.length === 0 && <p className="py-3 text-[13px] text-muted">No calls yet.</p>}
           {data.audit.map((e, i) => (
             <Item key={`${e.at}-${i}`} item={auditItem(e, i)} variant="row" />
@@ -152,7 +152,7 @@ function Settings() {
             OpenAPI description →
           </a>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-[18px] bg-surface">
           <table className="w-full text-left text-[13px]">
             <thead className="label-caps text-[11px]!">
               <tr className="border-b border-divider">

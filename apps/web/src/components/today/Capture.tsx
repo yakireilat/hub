@@ -32,7 +32,7 @@ export function Capture() {
       <label htmlFor="capture" className="label-caps">
         Capture
       </label>
-      <div className="flex min-h-12 items-center gap-2 rounded-xl border border-accent bg-surface pl-3.5 pr-1.5">
+      <div className="flex min-h-12 items-center gap-2 rounded-[14px] bg-surface pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-accent/50">
         <input
           id="capture"
           ref={ref}
@@ -47,7 +47,7 @@ export function Capture() {
           type="submit"
           disabled={pending}
           aria-label="Save capture"
-          className="flex size-9 items-center justify-center rounded-[9px] bg-accent text-on-accent disabled:opacity-60"
+          className="flex size-9 items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-60"
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
             <path d="M12 19V5M5 12l7-7 7 7" />

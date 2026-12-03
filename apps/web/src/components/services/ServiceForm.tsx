@@ -4,7 +4,7 @@ import type { ServiceInput } from "@hub/core";
 import { useId, useState, useTransition } from "react";
 import type { SaveResult } from "@/lib/client";
 
-const FIELD = "min-h-11 w-full rounded-lg border border-line bg-ground px-3 text-fg outline-none focus-visible:border-accent";
+const FIELD = "min-h-11 w-full rounded-[10px] border border-line bg-ground px-3 text-fg outline-none focus-visible:border-accent";
 
 export function ServiceForm({
   initial,
@@ -75,10 +75,10 @@ export function ServiceForm({
       </datalist>
       {errors.form && <p className="text-[13px] text-st-failed">■ {errors.form}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-60">
+        <button type="submit" disabled={pending} className="min-h-11 rounded-full bg-accent hover:bg-accent-soft px-4 font-semibold text-on-accent disabled:opacity-60">
           {pending ? "Checking…" : submitLabel}
         </button>
-        <button type="button" onClick={onCancel} className="min-h-11 rounded-lg border border-line px-4 text-fg hover:bg-raised">
+        <button type="button" onClick={onCancel} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
           Cancel
         </button>
       </div>

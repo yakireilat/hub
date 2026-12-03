@@ -42,7 +42,7 @@ function Calendar() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface p-4">
+      <p role="alert" className="rounded-[18px] bg-surface p-4">
         <span className="text-st-failed">■ Can&apos;t reach the hub.</span> <span className="text-muted">{error}</span>
       </p>
     );
@@ -94,12 +94,12 @@ function Calendar() {
       </div>
 
       {params.has("connected") && !flash && (
-        <p role="status" className="rounded-xl border border-line bg-surface p-4 text-[13px]">
+        <p role="status" className="rounded-[18px] bg-surface p-4 text-[13px]">
           <span className="text-st-up">● Connected.</span> Today and this screen now show your Google Calendar.
         </p>
       )}
       {flash && (
-        <p role="alert" className="rounded-xl border border-line bg-surface p-4 text-[13px]">
+        <p role="alert" className="rounded-[18px] bg-surface p-4 text-[13px]">
           <span className="text-st-failed">■ Google Calendar:</span>{" "}
           <span className="text-muted">
             {flash === "not-configured" ? "the hub has no Google credentials yet." : flash === "state-mismatch" ? "the sign-in didn't come back intact. Try Connect again." : flash}
@@ -146,7 +146,7 @@ function Calendar() {
             {d.events.length === 0 ? (
               <p className="py-1.5 text-[13px] text-muted">Nothing planned.</p>
             ) : (
-              <div className="flex flex-col rounded-xl border border-line bg-surface px-4 py-1">
+              <div className="flex flex-col rounded-[18px] bg-surface px-4 py-1">
                 {d.events.map((e) => (
                   <Item
                     key={e.id}
@@ -155,7 +155,7 @@ function Calendar() {
                     timeLabel={e.allDay ? "all day" : clock(data.timeZone, e.start)}
                     aside={
                       e.editable && data.connected ? (
-                        <button type="button" onClick={() => open(e)} aria-label={`Edit ${e.title}`} className="min-h-11 rounded-lg border border-line px-3 text-[13px] text-fg hover:bg-raised">
+                        <button type="button" onClick={() => open(e)} aria-label={`Edit ${e.title}`} className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider">
                           Edit
                         </button>
                       ) : undefined

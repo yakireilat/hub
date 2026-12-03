@@ -84,7 +84,7 @@ function Services() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface p-4">
+      <p role="alert" className="rounded-[18px] bg-surface p-4">
         <span className="text-st-failed">■ Can&apos;t reach the hub.</span> <span className="text-muted">{error}</span>
       </p>
     );
@@ -163,7 +163,7 @@ function Services() {
           <span className="flex-1">
             Editing. Changes save right away; removing a hub.yaml service only hides it here.
           </span>
-          <button type="button" onClick={() => setEditing(false)} className="min-h-9 rounded-lg bg-accent px-3 font-semibold text-on-accent">
+          <button type="button" onClick={() => setEditing(false)} className="min-h-9 rounded-full bg-accent hover:bg-accent-soft px-3 font-semibold text-on-accent">
             Done
           </button>
         </div>
@@ -174,7 +174,7 @@ function Services() {
       {(editing || data.sample) && <AddService nodes={data.nodes} removed={data.removed} onAdded={() => void reload()} />}
 
       {[...byNode].map(([node, list]) => (
-        <section key={node} aria-labelledby={`node-${node}`} className="flex flex-col rounded-xl border border-line bg-surface px-4 py-2">
+        <section key={node} aria-labelledby={`node-${node}`} className="flex flex-col rounded-[18px] bg-surface px-4 py-2">
           <h2 id={`node-${node}`} className="label-caps py-2">
             {node}
           </h2>
@@ -218,7 +218,7 @@ function Services() {
                             type="button"
                             onClick={() => setEditId(s.id)}
                             aria-label={`Edit ${s.name}`}
-                            className="min-h-11 rounded-lg border border-line px-3 text-[13px] text-fg hover:bg-raised"
+                            className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider"
                           >
                             Edit
                           </button>
@@ -226,7 +226,7 @@ function Services() {
                             type="button"
                             onClick={() => void remove(s)}
                             aria-label={`Remove ${s.name}`}
-                            className="min-h-11 rounded-lg border border-line px-3 text-[13px] text-st-failed hover:bg-raised"
+                            className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-st-failed hover:bg-divider"
                           >
                             Remove
                           </button>
