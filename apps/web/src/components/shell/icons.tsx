@@ -16,3 +16,18 @@ export function Icon({ name, size = 20, className }: { name: keyof typeof PATHS 
     </svg>
   );
 }
+
+/** The hub's mark: six nodes in a ring, each linked to the hub at the centre (same drawing as the app icon). */
+export function Logo({ size = 32 }: { size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex flex-none items-center justify-center rounded-[22%] bg-gradient-to-b from-[#3D9BFF] to-[#0062D6] text-white shadow-sm"
+      style={{ width: size, height: size }}
+    >
+      <svg viewBox="0 0 512 512" width={size * 0.86} height={size * 0.86}>
+        <path d="M256 106 L386 181 L386 331 L256 406 L126 331 L126 181Z" fill="none" stroke="currentColor" strokeWidth="18" strokeLinejoin="round" opacity="0.55"/><path d="M256 256L256 106 M256 256L386 181 M256 256L386 331 M256 256L256 406 M256 256L126 331 M256 256L126 181" stroke="currentColor" strokeWidth="14" strokeLinecap="round" opacity="0.8"/><g fill="currentColor"><circle cx="256" cy="106" r="30"/><circle cx="386" cy="181" r="30"/><circle cx="386" cy="331" r="30"/><circle cx="256" cy="406" r="30"/><circle cx="126" cy="331" r="30"/><circle cx="126" cy="181" r="30"/><circle cx="256" cy="256" r="50"/></g>
+      </svg>
+    </span>
+  );
+}

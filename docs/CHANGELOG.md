@@ -34,3 +34,4 @@
 - Redesign step 2: Today opens with summary tiles (needs you, services up, runs, events left), then Needs attention and Up next with a red now-line, and a Services list; cards are borderless and rounded, buttons are pills, times use the system font's tabular figures.
 - Redesign step 3: Services as grouped lists per node with an All / Issues control, node tiles with CPU, RAM, disk and temperature rings (number inside, tone past 80 % and 90 %).
 - Redesign step 4: Inbox, Calendar, Automations and Settings in the same style: large titles, segmented Inbox views, pill buttons, rounded grouped cards, tabular times.
+- Mesh mark (six nodes linked to a central hub) for the app icons and sidebar, labelled Mesh control center; the search palette is a full-screen sheet with Cancel on phones and a clean search field everywhere (base styles moved into the base layer so the focus ring no longer boxes the input).

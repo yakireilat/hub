@@ -24,17 +24,19 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
-html,
-body {
-  background: var(--hub-ground);
-  color: var(--hub-text);
-  -webkit-tap-highlight-color: transparent;
-}
+/* In the base layer, so utilities such as focus-visible:outline-none can override it. */
+@layer base {
+  html,
+  body {
+    background: var(--hub-ground);
+    color: var(--hub-text);
+    -webkit-tap-highlight-color: transparent;
+  }
 
-:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--hub-accent) 55%, transparent);
-  outline-offset: 1px;
-  border-radius: 8px;
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--hub-accent) 55%, transparent);
+    outline-offset: 1px;
+  }
 }
 
 /* Sidebar, toolbar, tab bar and sheets: translucent, blurring what scrolls beneath. */
