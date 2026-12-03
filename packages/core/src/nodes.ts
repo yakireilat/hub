@@ -3,7 +3,10 @@ export interface NodeMetrics {
   cpu: number | null;
   memory: number | null;
   memoryTotalBytes: number | null;
+  /** Root filesystem, % used. */
   disk: number | null;
+  /** Every real disk (one per device), % used; the root one first. Absent from older payloads. */
+  disks?: { mount: string; pct: number }[];
   /** Hottest sensor, °C. */
   tempC: number | null;
 }

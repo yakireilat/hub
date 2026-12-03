@@ -37,3 +37,7 @@
 - Mesh mark (six nodes linked to a central hub) for the app icons and sidebar, labelled Mesh control center; the search palette is a full-screen sheet with Cancel on phones and a clean search field everywhere (base styles moved into the base layer so the focus ring no longer boxes the input).
 - Deploy workflow: stops Tailscale after the deploy (the runner was waiting ~15 min on it, holding the queue) and caps the job at 15 min.
 - Deploy queue renamed to deploy-core-01, so a run that would not cancel stops holding later deploys.
+- Calendar: day headers line up with the hour columns (both reserve the scrollbar's width); an all-day event shown by two calendars appears once.
+- Node tiles: one ring per real disk (System, Media, …), so niflheim shows its media disk too. niflheim's node-exporter, lost in its rebuild, runs again from /opt/stacks/monitoring.
+- Theme choice is kept in a cookie as well as localStorage, so it survives reloads where site storage is blocked.
+- New mark: a triangular mesh of six nodes on a graphite tile, the hub in blue.
