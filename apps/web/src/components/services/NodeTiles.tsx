@@ -2,19 +2,40 @@ import type { NodesPayload, NodeView } from "@hub/core";
 import { statusText } from "@/components/item/Item";
 import { duration } from "@/lib/format";
 
-/** Bars turn amber past 80 % and red past 90 %; the number is always printed beside them. */
+/** Rings turn amber past 80 % and red past 90 %; the number is always printed inside them. */
 function tone(pct: number) {
-  return pct >= 90 ? "bg-st-failed" : pct >= 80 ? "bg-st-slow" : "bg-st-info";
+  return pct >= 90 ? "text-st-failed" : pct >= 80 ? "text-st-slow" : "text-accent";
 }
 
-function Meter({ label, pct, text }: { label: string; pct: number | null; text: string }) {
+const R = 21;
+const C = 2 * Math.PI * R;
+
+function Meter({ label, pct, text, sub }: { label: string; pct: number | null; text: string; sub?: string }) {
   return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-10 text-muted">{label}</span>
-      <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-divider">
-        {pct !== null && <span className={`block h-full ${tone(pct)}`} style={{ width: `${Math.min(100, Math.max(2, pct))}%` }} />}
+    <div className="flex flex-col items-center gap-1 text-center">
+      <span className="relative flex size-14 items-center justify-center">
+        <svg aria-hidden="true" viewBox="0 0 50 50" className="absolute inset-0 -rotate-90">
+          <circle cx="25" cy="25" r={R} fill="none" strokeWidth="4.5" className="stroke-divider" />
+          {pct !== null && (
+            <circle
+              cx="25"
+              cy="25"
+              r={R}
+              fill="none"
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              stroke="currentColor"
+              strokeDasharray={`${(Math.min(100, Math.max(2, pct)) / 100) * C} ${C}`}
+              className={tone(pct)}
+            />
+          )}
+        </svg>
+        <span className="text-[13px] font-semibold tabular-nums">{text}</span>
       </span>
-      <span className="w-16 text-right font-mono">{text}</span>
+      <span className="text-[11px] text-muted">
+        {label}
+        {sub && <> · {sub}</>}
+      </span>
     </div>
   );
 }
@@ -41,10 +62,10 @@ function Tile({ n, tailscaleOn }: { n: NodeView; tailscaleOn: boolean }) {
     .join(". ");
 
   return (
-    <article aria-label={`${n.id}. ${summary}`} className={`flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-3.5 ${p?.status === "idle" ? "opacity-70" : ""}`} data-testid="node">
+    <article aria-label={`${n.id}. ${summary}`} className={`flex flex-col gap-3 rounded-[18px] bg-surface p-4 ${p?.status === "idle" ? "opacity-70" : ""}`} data-testid="node">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-semibold">{n.id}</h3>
-        {n.presence?.address && <span className="font-mono text-[11px] text-muted">{n.presence.address}</span>}
+        {n.presence?.address && <span className="text-[11px] tabular-nums text-muted">{n.presence.address}</span>}
       </div>
       {p && (
         <p className="text-[13px]">
@@ -55,11 +76,16 @@ function Tile({ n, tailscaleOn }: { n: NodeView; tailscaleOn: boolean }) {
         </p>
       )}
       {m ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex justify-between gap-1">
           <Meter label="CPU" pct={m.cpu} text={m.cpu === null ? "—" : `${Math.round(m.cpu)}%`} />
-          <Meter label="RAM" pct={m.memory} text={m.memory === null ? "—" : m.memoryTotalBytes ? `${gb((m.memory / 100) * m.memoryTotalBytes)}` : `${Math.round(m.memory)}%`} />
+          <Meter
+            label="RAM"
+            pct={m.memory}
+            text={m.memory === null ? "—" : `${Math.round(m.memory)}%`}
+            sub={m.memory !== null && m.memoryTotalBytes ? gb((m.memory / 100) * m.memoryTotalBytes) : undefined}
+          />
           <Meter label="Disk" pct={m.disk} text={m.disk === null ? "—" : `${Math.round(m.disk)}%`} />
-          {m.tempC !== null && <Meter label="Temp" pct={Math.min(100, (m.tempC / 95) * 100)} text={`${Math.round(m.tempC)} °C`} />}
+          {m.tempC !== null && <Meter label="Temp" pct={Math.min(100, (m.tempC / 95) * 100)} text={`${Math.round(m.tempC)}°`} />}
         </div>
       ) : (
         <p className="text-xs text-muted">No metrics: node-exporter isn&apos;t reporting for this machine.</p>
@@ -88,8 +114,8 @@ export function NodeTiles({ data }: { data: NodesPayload }) {
   ].filter(Boolean) as string[];
 
   return (
-    <section aria-labelledby="nodes" className="flex flex-col gap-2.5">
-      <h2 id="nodes" className="label-caps">
+    <section aria-labelledby="nodes" className="flex flex-col gap-2">
+      <h2 id="nodes" className="px-1 text-[20px] font-semibold tracking-tight">
         Nodes
       </h2>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

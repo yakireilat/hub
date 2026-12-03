@@ -10,7 +10,7 @@ import { Item } from "@/components/item/Item";
 import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 
-const NAV_BTN = "min-h-11 rounded-[10px] border border-line px-3 text-fg hover:bg-raised";
+const NAV_BTN = "min-h-11 rounded-full bg-raised px-3.5 font-medium text-accent hover:bg-divider";
 
 function Calendar() {
   const { client, refresh, today } = useHub();
@@ -42,12 +42,12 @@ function Calendar() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface p-4">
+      <p role="alert" className="rounded-[18px] bg-surface p-4">
         <span className="text-st-failed">■ Can&apos;t reach the hub.</span> <span className="text-muted">{error}</span>
       </p>
     );
   }
-  if (!data) return <div aria-busy="true" aria-label="Loading the calendar" className="h-64 animate-pulse rounded-xl bg-surface" />;
+  if (!data) return <div aria-busy="true" aria-label="Loading the calendar" className="h-64 animate-pulse rounded-[18px] bg-surface" />;
 
   const flash = params.get("error") ?? data.error;
   const invites = data.days.flatMap((d) => d.events).filter((e) => e.response === "needsAction").length;
@@ -57,14 +57,14 @@ function Calendar() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-        <h1 className="text-[30px] font-semibold tracking-tight">Calendar</h1>
+        <h1 className="text-[34px] font-bold leading-tight tracking-tight">Calendar</h1>
         <p className="text-muted">
           {data.connected ? <span className="text-st-up">● Google Calendar</span> : <span className="text-st-idle">◌ Not connected</span>}
           {invites > 0 && <span className="text-st-info"> · ◆ {invites} to answer</span>}
         </p>
         <div className="ml-auto flex flex-wrap gap-2">
           {data.connected && (
-            <button type="button" onClick={() => setEditor({ kind: "new" })} className="min-h-11 rounded-[10px] bg-accent px-3.5 font-semibold text-on-accent">
+            <button type="button" onClick={() => setEditor({ kind: "new" })} className="min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent hover:bg-accent-soft">
               New event
             </button>
           )}
@@ -85,7 +85,7 @@ function Calendar() {
           ) : (
             data.configured &&
             client.calendarConnectHref && (
-              <a href={client.calendarConnectHref} className="inline-flex min-h-11 items-center rounded-[10px] bg-accent px-3.5 font-semibold text-on-accent">
+              <a href={client.calendarConnectHref} className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-on-accent hover:bg-accent-soft">
                 Connect Google Calendar
               </a>
             )
@@ -94,12 +94,12 @@ function Calendar() {
       </div>
 
       {params.has("connected") && !flash && (
-        <p role="status" className="rounded-xl border border-line bg-surface p-4 text-[13px]">
+        <p role="status" className="rounded-[18px] bg-surface p-4 text-[13px]">
           <span className="text-st-up">● Connected.</span> Today and this screen now show your Google Calendar.
         </p>
       )}
       {flash && (
-        <p role="alert" className="rounded-xl border border-line bg-surface p-4 text-[13px]">
+        <p role="alert" className="rounded-[18px] bg-surface p-4 text-[13px]">
           <span className="text-st-failed">■ Google Calendar:</span>{" "}
           <span className="text-muted">
             {flash === "not-configured" ? "the hub has no Google credentials yet." : flash === "state-mismatch" ? "the sign-in didn't come back intact. Try Connect again." : flash}
@@ -107,7 +107,7 @@ function Calendar() {
         </p>
       )}
       {data.sample && (
-        <p className="rounded-xl border border-dashed border-line p-4 text-[13px] text-muted">
+        <p className="rounded-[18px] bg-surface p-4 text-[13px] text-muted">
           {data.configured
             ? "These are sample events. Connect Google Calendar to see your own and to add, edit and answer events here."
             : "These are sample events. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the hub's .env to connect Google Calendar."}
@@ -124,7 +124,7 @@ function Calendar() {
         <button type="button" aria-label="Next week" onClick={() => go(addDays(data.start, 7))} className={NAV_BTN}>
           ›
         </button>
-        <h2 className="text-lg font-semibold" aria-live="polite">
+        <h2 className="text-[20px] font-semibold tracking-tight" aria-live="polite">
           {rangeLabel(data.start)}
         </h2>
       </nav>
@@ -146,7 +146,7 @@ function Calendar() {
             {d.events.length === 0 ? (
               <p className="py-1.5 text-[13px] text-muted">Nothing planned.</p>
             ) : (
-              <div className="flex flex-col rounded-xl border border-line bg-surface px-4 py-1">
+              <div className="flex flex-col rounded-[18px] bg-surface px-4 py-1">
                 {d.events.map((e) => (
                   <Item
                     key={e.id}
@@ -155,7 +155,7 @@ function Calendar() {
                     timeLabel={e.allDay ? "all day" : clock(data.timeZone, e.start)}
                     aside={
                       e.editable && data.connected ? (
-                        <button type="button" onClick={() => open(e)} aria-label={`Edit ${e.title}`} className="min-h-11 rounded-lg border border-line px-3 text-[13px] text-fg hover:bg-raised">
+                        <button type="button" onClick={() => open(e)} aria-label={`Edit ${e.title}`} className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider">
                           Edit
                         </button>
                       ) : undefined

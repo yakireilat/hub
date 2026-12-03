@@ -83,9 +83,9 @@ export function AddService({
           onChange={(e) => setInput(e.target.value)}
           placeholder="A name or address: jellyfin, git.mesh.net, http://100.100.101.100:8989"
           autoComplete="off"
-          className="min-h-11 min-w-0 flex-[1_1_320px] rounded-lg border border-line bg-surface px-3 text-fg outline-none placeholder:text-muted focus-visible:border-accent"
+          className="min-h-11 min-w-0 flex-[1_1_320px] rounded-[10px] border border-line bg-surface px-3 text-fg outline-none placeholder:text-muted focus-visible:border-accent"
         />
-        <button type="submit" disabled={pending || !input.trim()} className="min-h-11 rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-60">
+        <button type="submit" disabled={pending || !input.trim()} className="min-h-11 rounded-full bg-accent hover:bg-accent-soft px-4 font-semibold text-on-accent disabled:opacity-60">
           {pending ? "Looking…" : "Find it"}
         </button>
       </div>
@@ -111,7 +111,7 @@ export function AddService({
                     })
                   }
                   aria-label={`Restore ${r.name}`}
-                  className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-[13px] text-fg hover:bg-raised disabled:opacity-60"
+                  className="flex min-h-11 items-center gap-2 rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider disabled:opacity-60"
                 >
                   <span aria-hidden="true">↺</span>
                   {r.name}

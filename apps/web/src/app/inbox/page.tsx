@@ -50,7 +50,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
             type="button"
             disabled={pending}
             onClick={() => run(() => client.unsnooze(item.id))}
-            className="min-h-11 rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised disabled:opacity-60"
+            className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
           >
             Unsnooze
           </button>
@@ -60,7 +60,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
               type="button"
               disabled={pending}
               onClick={() => run(() => client.snooze(item.id, Date.now() + 3_600_000))}
-              className="min-h-11 rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised disabled:opacity-60"
+              className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
             >
               Snooze 1 h
             </button>
@@ -68,7 +68,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
               type="button"
               disabled={pending}
               onClick={() => run(() => client.snooze(item.id, tomorrowMorning(new Date())))}
-              className="min-h-11 rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised disabled:opacity-60"
+              className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
             >
               Until tomorrow 09:00
             </button>
@@ -78,12 +78,12 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
           href={item.href}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-11 items-center rounded-lg border border-line px-3.5 text-sm text-fg hover:bg-raised"
+          className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider"
         >
           Open in {sourceName(item.source)}
         </a>
       </div>
-      <section aria-labelledby="why" className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-4">
+      <section aria-labelledby="why" className="flex flex-col gap-1.5 rounded-[18px] bg-surface p-4">
         <h3 id="why" className="label-caps">
           Why it&apos;s here
         </h3>
@@ -126,12 +126,12 @@ export default function InboxPage() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface p-4">
+      <p role="alert" className="rounded-[18px] bg-surface p-4">
         <span className="text-st-failed">■ Can&apos;t reach the hub.</span> <span className="text-muted">{error}</span>
       </p>
     );
   }
-  if (!data) return <div aria-busy="true" aria-label="Loading the Inbox" className="h-64 animate-pulse rounded-xl bg-surface" />;
+  if (!data) return <div aria-busy="true" aria-label="Loading the Inbox" className="h-64 animate-pulse rounded-[18px] bg-surface" />;
 
   const count = (r: Route) => data.entries.filter((e) => e.item.route === r).length;
   const shown = data.entries.filter((e) => e.item.route === tab && (!source || e.item.source === source));
@@ -139,9 +139,9 @@ export default function InboxPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[30px] font-semibold tracking-tight">Inbox</h1>
+      <h1 className="text-[34px] font-bold leading-tight tracking-tight">Inbox</h1>
 
-      <div role="tablist" aria-label="Inbox views" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Inbox views" className="flex w-fit flex-wrap gap-0.5 rounded-[10px] bg-raised p-0.5 text-[13px] font-medium">
         {TABS.map((t) => (
           <button
             key={t.route}
@@ -152,9 +152,9 @@ export default function InboxPage() {
               setTab(t.route);
               setSelected(null);
             }}
-            className={`min-h-11 rounded-lg border px-3.5 ${tab === t.route ? "border-accent bg-accent/10 text-accent-soft" : "border-line text-fg-soft"}`}
+            className={`min-h-9 rounded-[8px] px-3.5 ${tab === t.route ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
           >
-            {t.label} <span className="font-mono text-xs text-muted">{count(t.route)}</span>
+            {t.label} <span className="tabular-nums text-muted">{count(t.route)}</span>
           </button>
         ))}
       </div>
@@ -179,7 +179,7 @@ export default function InboxPage() {
       <div className="flex flex-wrap items-start gap-5">
         <section aria-label="Inbox items" className="flex min-w-0 flex-[1_1_420px] flex-col gap-1">
           {shown.length === 0 ? (
-            <p className="rounded-xl border border-line bg-surface p-4 text-muted">
+            <p className="rounded-[18px] bg-surface p-4 text-muted">
               {tab === "needs_action" ? (
                 <>
                   <span className="text-st-up">● All clear.</span> Nothing needs you.
@@ -198,7 +198,7 @@ export default function InboxPage() {
                 aria-pressed={current?.item.id === e.item.id}
                 aria-label={`${e.item.title}, ${e.item.context}`}
                 onClick={() => setSelected(e.item.id)}
-                className={`block w-full rounded-lg border px-3 text-left ${current?.item.id === e.item.id ? "border-line bg-raised" : "border-transparent hover:bg-surface"}`}
+                className={`block w-full rounded-[12px] px-3 text-left ${current?.item.id === e.item.id ? "bg-accent/12" : "hover:bg-surface"}`}
               >
                 {/* Actions live in the detail pane: no buttons inside this button. */}
                 <Item item={{ ...e.item, actions: [] }} variant="row" />

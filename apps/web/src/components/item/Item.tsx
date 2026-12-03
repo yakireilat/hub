@@ -30,21 +30,21 @@ export function Item({
   const word = item.statusLabel ?? statusWord[item.status];
   const shell =
     variant === "card"
-      ? "flex gap-3 rounded-xl border border-line bg-surface p-3.5"
+      ? "flex gap-3 rounded-[18px] bg-surface p-3.5"
       : "flex min-h-11 flex-wrap items-center gap-3 py-1.5";
 
   return (
     <article className={shell} data-testid="item" data-item-id={item.id}>
       <span
         aria-hidden="true"
-        className={`flex size-8 flex-none items-center justify-center rounded-lg bg-raised text-xs ${statusText[item.status]}`}
+        className={`flex size-8 flex-none items-center justify-center rounded-full bg-raised text-xs ${statusText[item.status]}`}
       >
         {statusShape[item.status]}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex justify-between gap-2">
           <h3 className="font-medium">{item.title}</h3>
-          <time dateTime={item.time} className="font-mono text-xs text-muted">
+          <time dateTime={item.time} className="text-[13px] tabular-nums text-muted">
             {timeLabel ?? hhmm(item.time)}
           </time>
         </div>

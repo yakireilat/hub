@@ -7,7 +7,7 @@ import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 import { clock, dateOf, durationText, longDate } from "./time";
 
-const FIELD = "min-h-11 w-full rounded-lg border border-line bg-ground px-3 text-fg outline-none focus-visible:border-accent";
+const FIELD = "min-h-11 w-full rounded-[10px] border border-line bg-ground px-3 text-fg outline-none focus-visible:border-accent";
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
 
 /** What the dialog shows: a new event (optionally at a slot), or an existing one. */
@@ -96,7 +96,7 @@ export function EventEditor({
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-2xl"
       >
-        <h2 id={`${id}-heading`} className="text-lg font-semibold">
+        <h2 id={`${id}-heading`} className="text-[20px] font-semibold tracking-tight">
           {heading}
         </h2>
 
@@ -112,10 +112,10 @@ export function EventEditor({
                   : "Only the organiser can change this event."}
             </p>
             <div className="flex flex-wrap gap-2">
-              <a href={existing.href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-fg hover:bg-raised">
+              <a href={existing.href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
                 Open in Google Calendar
               </a>
-              <button type="button" onClick={() => onClose(false)} className="min-h-11 rounded-lg border border-line px-4 text-fg hover:bg-raised">
+              <button type="button" onClick={() => onClose(false)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
                 Close
               </button>
             </div>
@@ -178,10 +178,10 @@ export function EventEditor({
             )}
             {error && <p className="text-[13px] text-st-failed">■ {error}</p>}
             <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-60">
+              <button type="submit" disabled={pending} className="min-h-11 rounded-full bg-accent hover:bg-accent-soft px-4 font-semibold text-on-accent disabled:opacity-60">
                 {pending ? "Saving…" : existing ? "Save" : "Add event"}
               </button>
-              <button type="button" onClick={() => onClose(false)} className="min-h-11 rounded-lg border border-line px-4 text-fg hover:bg-raised">
+              <button type="button" onClick={() => onClose(false)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
                 Cancel
               </button>
               {existing && (
@@ -189,7 +189,7 @@ export function EventEditor({
                   type="button"
                   disabled={pending}
                   onClick={() => (confirmDelete ? start(async () => done(await client.deleteEvent(existing.id))) : setConfirmDelete(true))}
-                  className="ml-auto min-h-11 rounded-lg border border-line px-4 text-st-failed hover:bg-raised disabled:opacity-60"
+                  className="ml-auto min-h-11 rounded-full bg-raised font-medium px-4 text-st-failed hover:bg-divider disabled:opacity-60"
                 >
                   {confirmDelete ? "Confirm delete" : "Delete"}
                 </button>

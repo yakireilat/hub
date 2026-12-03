@@ -92,7 +92,7 @@ export function WeekGrid({
   const hasAllDay = data.days.some((d) => d.events.some((e) => e.allDay));
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface" data-testid="week-grid">
+    <div className="overflow-hidden rounded-[18px] bg-surface" data-testid="week-grid">
       {/* Day headers and the all-day row stay put while the hours scroll. */}
       <div className="grid border-b border-divider" style={{ gridTemplateColumns: "56px repeat(7, minmax(0, 1fr))" }}>
         <div />
@@ -137,7 +137,7 @@ export function WeekGrid({
         <div className="relative grid" style={{ gridTemplateColumns: "56px repeat(7, minmax(0, 1fr))", height: 24 * HOUR_PX }}>
           <div className="relative">
             {HOURS.slice(1).map((h) => (
-              <span key={h} className="absolute right-2 -translate-y-1/2 font-mono text-[11px] text-muted" style={{ top: h * HOUR_PX }}>
+              <span key={h} className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-muted" style={{ top: h * HOUR_PX }}>
                 {String(h).padStart(2, "0")}:00
               </span>
             ))}

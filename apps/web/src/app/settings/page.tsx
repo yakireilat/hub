@@ -9,7 +9,7 @@ import { auditItem, tokenItem, tokenState } from "@/components/settings/tokens";
 import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 
-const BTN = "min-h-11 rounded-lg border border-line px-3 text-[13px] text-fg hover:bg-raised";
+const BTN = "min-h-11 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent hover:bg-divider";
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 function Settings() {
@@ -39,12 +39,12 @@ function Settings() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface p-4">
+      <p role="alert" className="rounded-[18px] bg-surface p-4">
         <span className="text-st-failed">■ Can&apos;t reach the hub.</span> <span className="text-muted">{error}</span>
       </p>
     );
   }
-  if (!data) return <div aria-busy="true" aria-label="Loading settings" className="h-64 animate-pulse rounded-xl bg-surface" />;
+  if (!data) return <div aria-busy="true" aria-label="Loading settings" className="h-64 animate-pulse rounded-[18px] bg-surface" />;
 
   const live = data.tokens.filter((t) => tokenState(t, now) === "active");
   const shown = showRevoked ? data.tokens : live;
@@ -53,20 +53,20 @@ function Settings() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-[30px] font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-[34px] font-bold leading-tight tracking-tight">Settings</h1>
         <p className="text-muted">API access for system users: scripts, Home Assistant, n8n, agents.</p>
       </div>
 
       <section aria-labelledby="api-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 id="api-heading" className="text-xl font-semibold">
+          <h2 id="api-heading" className="text-[20px] font-semibold tracking-tight">
             API tokens
           </h2>
           <span className="text-[13px] text-muted">
             {live.length ? <span className="text-st-up">● {live.length} active</span> : <span className="text-st-idle">◌ none active</span>}
           </span>
           {!creating && (
-            <button type="button" onClick={() => setCreating(true)} className="ml-auto min-h-11 rounded-[10px] bg-accent px-3.5 font-semibold text-on-accent">
+            <button type="button" onClick={() => setCreating(true)} className="ml-auto min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent hover:bg-accent-soft">
               New token
             </button>
           )}
@@ -87,7 +87,7 @@ function Settings() {
           />
         )}
 
-        <div id="tokens" className="flex flex-col rounded-xl border border-line bg-surface px-4 py-1">
+        <div id="tokens" className="flex flex-col rounded-[18px] bg-surface px-4 py-1">
           {shown.length === 0 && <p className="py-3 text-[13px] text-muted">No tokens yet. Create one for each system that should reach the hub.</p>}
           {shown.map((t) => (
             <Item
@@ -127,7 +127,7 @@ function Settings() {
 
       <section aria-labelledby="audit-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 id="audit-heading" className="text-xl font-semibold">
+          <h2 id="audit-heading" className="text-[20px] font-semibold tracking-tight">
             Audit log
           </h2>
           <span className="text-[13px] text-muted">Every call made with a token, newest first</span>
@@ -135,7 +135,7 @@ function Settings() {
             Refresh
           </button>
         </div>
-        <div className="flex flex-col rounded-xl border border-line bg-surface px-4 py-1">
+        <div className="flex flex-col rounded-[18px] bg-surface px-4 py-1">
           {data.audit.length === 0 && <p className="py-3 text-[13px] text-muted">No calls yet.</p>}
           {data.audit.map((e, i) => (
             <Item key={`${e.at}-${i}`} item={auditItem(e, i)} variant="row" />
@@ -145,14 +145,14 @@ function Settings() {
 
       <section aria-labelledby="endpoints-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 id="endpoints-heading" className="text-xl font-semibold">
+          <h2 id="endpoints-heading" className="text-[20px] font-semibold tracking-tight">
             Endpoints
           </h2>
           <a href={`${base}/api/v1/openapi.json`} className="inline-flex min-h-11 items-center text-[13px] text-accent hover:text-accent-soft">
             OpenAPI description →
           </a>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-[18px] bg-surface">
           <table className="w-full text-left text-[13px]">
             <thead className="label-caps text-[11px]!">
               <tr className="border-b border-divider">
