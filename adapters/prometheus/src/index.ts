@@ -9,8 +9,8 @@ const QUERIES = {
   tempC: "max by (instance) (node_hwmon_temp_celsius) or max by (instance) (node_thermal_zone_temp)",
 } as const;
 
-/** % used per real filesystem; bind mounts of one device are folded together in code. */
-const FS = 'fstype=~"ext[234]|xfs|btrfs|zfs|ntfs|exfat",mountpoint!~"/boot.*"';
+/** % used per real filesystem (not RAM disks such as zram /var/log); bind mounts of one device fold together in code. */
+const FS = 'fstype=~"ext[234]|xfs|btrfs|zfs|ntfs|exfat",mountpoint!~"/boot.*",device!~"/dev/zram.*"';
 const DISKS = `100 * (1 - node_filesystem_avail_bytes{${FS}} / node_filesystem_size_bytes{${FS}})`;
 
 interface Sample {
