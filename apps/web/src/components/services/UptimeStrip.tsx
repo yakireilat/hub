@@ -29,11 +29,11 @@ export function UptimeStrip({ history }: { history: UptimeSummary }) {
             key={b.start}
             aria-hidden="true"
             title={`${hhmm(new Date(b.start))} · ${b.checks ? `${b.checks} checks${b.failed ? `, ${b.failed} failed` : ""}` : "no checks"}`}
-            className={`w-1 rounded-[1px] ${b.status ? BAR[b.status] : "h-[2px] bg-line"}`}
+            className={`w-1 rounded-full ${b.status ? BAR[b.status] : "h-[2px] bg-line"}`}
           />
         ))}
       </div>
-      <span className="w-14 text-right font-mono text-xs text-muted" aria-hidden="true">
+      <span className="w-14 text-right text-xs tabular-nums text-muted" aria-hidden="true">
         {pct(history.uptime24h)}
       </span>
     </div>
