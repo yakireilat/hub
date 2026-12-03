@@ -40,6 +40,8 @@ export interface HubDb extends CheckStore {
   services(): StoredService[];
   saveService(s: StoredService): void;
   setDeleted(id: string, deleted: boolean): void;
+  /** Stretches of failed checks since `since`, at least `minMs` long unless still ongoing; newest first. */
+  incidents(since: number, minMs: number): { id: string; start: number; end: number | null }[];
   /** Drops check results older than `before` (epoch ms). */
   prune(before: number): void;
   /** Inbox item id → snoozed until (epoch ms), for snoozes that haven't run out. */
@@ -169,6 +171,30 @@ export function openDb(file = path.join(process.env.HUB_DATA_DIR ?? "./data", "h
         },
         since,
       };
+    },
+    incidents(since, minMs) {
+      // Only the checks where a service's status changed, so this reads a handful of rows, not a week of them.
+      const rows = db
+        .prepare(
+          `SELECT service_id AS id, at, status FROM (
+             SELECT service_id, at, status, LAG(status) OVER (PARTITION BY service_id ORDER BY at) AS prev
+             FROM checks WHERE at >= ?
+           ) WHERE prev IS NULL OR prev != status ORDER BY at`,
+        )
+        .all(since) as { id: string; at: number; status: string }[];
+      const open = new Map<string, number>();
+      const out: { id: string; start: number; end: number | null }[] = [];
+      for (const r of rows) {
+        if (r.status === "failed") {
+          if (!open.has(r.id)) open.set(r.id, r.at);
+        } else if (open.has(r.id)) {
+          const start = open.get(r.id)!;
+          open.delete(r.id);
+          if (r.at - start >= minMs) out.push({ id: r.id, start, end: r.at });
+        }
+      }
+      for (const [id, start] of open) out.push({ id, start, end: null });
+      return out.sort((a, b) => b.start - a.start);
     },
     prune(before) {
       db.prepare("DELETE FROM checks WHERE at < ?").run(before);

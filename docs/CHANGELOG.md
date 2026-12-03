@@ -41,3 +41,4 @@
 - Node tiles: one ring per real disk (System, Media, …), so niflheim shows its media disk too. niflheim's node-exporter, lost in its rebuild, runs again from /opt/stacks/monitoring.
 - Theme choice is kept in a cookie as well as localStorage, so it survives reloads where site storage is blocked.
 - New mark: a triangular mesh of six nodes on a graphite tile, the hub in blue.
+- Incidents on the Services screen: every outage of 2 min or more in the last 7 days (who, when, how long), read from the check history. Alerts: an email through the n8n hub-notify webhook when a service fails 3 checks in a row (HUB_ALERT_AFTER) and when it comes back.

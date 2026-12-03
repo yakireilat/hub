@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Item, statusText } from "@/components/item/Item";
 import { AddService } from "@/components/services/AddService";
+import { Incidents } from "@/components/services/Incidents";
 import { NodeTiles } from "@/components/services/NodeTiles";
 import { ServiceForm } from "@/components/services/ServiceForm";
 import { pct, UptimeStrip } from "@/components/services/UptimeStrip";
@@ -174,6 +175,8 @@ function Services() {
       )}
 
       {nodes && !editing && <NodeTiles data={nodes} />}
+
+      {data.incidents && !editing && <Incidents incidents={data.incidents} />}
 
       {(editing || data.sample) && <AddService nodes={data.nodes} removed={data.removed} onAdded={() => void reload()} />}
 

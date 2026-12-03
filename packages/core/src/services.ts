@@ -183,8 +183,19 @@ export function publicStatus(views: Pick<ServiceView, "status">[]) {
   return { up, total: views.length, nominal: views.length > 0 && up === views.length };
 }
 
+/** A stretch of failed checks for one service. `end` is null while it is still down. Epoch ms. */
+export interface Incident {
+  id: string;
+  name: string;
+  node: string;
+  start: number;
+  end: number | null;
+}
+
 export interface ServicesPayload {
   services: ServiceView[];
+  /** Last 7 days, newest first. Absent from older servers and the static demo. */
+  incidents?: Incident[];
   nodes: string[];
   /** Services removed on the Services screen; they stay restorable from the Add panel. */
   removed: Pick<ServiceDef, "id" | "name" | "url" | "node">[];

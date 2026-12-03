@@ -11,6 +11,21 @@ const dir = mkdtempSync(path.join(tmpdir(), "hub-db-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("hub.db", () => {
+  it("finds incidents: stretches of failed checks, blips dropped, an ongoing one open", () => {
+    const db = openDb(":memory:");
+    const M = 60_000;
+    const run = (id: string, statuses: string) =>
+      db.record([...statuses].map((c, i) => ({ id, at: i * M, status: ({ u: "up", f: "failed", s: "slow" } as const)[c as "u"], ms: 1 })));
+    run("jellyfin", "uufffuuuuu"); // down 3 min, from 2 to 5
+    run("sonarr", "uuuufuuuuu"); // a one-check blip
+    run("radarr", "uuuuuuuuff"); // still down
+    expect(db.incidents(0, 2 * M)).toEqual([
+      { id: "radarr", start: 8 * M, end: null },
+      { id: "jellyfin", start: 2 * M, end: 5 * M },
+    ]);
+    db.close();
+  });
+
   it("saves, hides and restores services, and survives reopening", () => {
     const file = path.join(dir, "hub.db");
     const db = openDb(file);

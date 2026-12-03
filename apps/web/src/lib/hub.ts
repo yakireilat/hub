@@ -7,6 +7,7 @@ import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
+import { createAlerts, webhookSender } from "./alerts";
 import {
   createHub,
   mergeServices,
@@ -125,9 +126,20 @@ export function startScheduler() {
   const s = state();
   if (s.timer) return;
   let ticks = 0;
+  // Email through n8n when a service fails HUB_ALERT_AFTER checks in a row (default 3) and when it recovers.
+  const hook = process.env.HUB_NOTIFY_WEBHOOK;
+  const observe = hook
+    ? createAlerts(Number(process.env.HUB_ALERT_AFTER) || 3, webhookSender(hook, process.env.HUB_NOTIFY_TOKEN ?? ""))
+    : null;
   const tick = async () => {
     try {
-      if (s.monitor.services().length) await s.monitor.runRound();
+      if (s.monitor.services().length) {
+        await s.monitor.runRound();
+        if (observe) {
+          const names = new Map(s.monitor.services().map((x) => [x.id, x.name]));
+          observe((await s.monitor.latest()).map((x) => ({ ...x, name: names.get(x.id) ?? x.id })), Date.now());
+        }
+      }
       // Prune about once an hour.
       if (ticks++ % Math.max(1, Math.round(3600 / INTERVAL_S)) === 0) {
         s.db.prune(Date.now() - HISTORY_DAYS * 86_400_000);
@@ -153,7 +165,16 @@ export async function servicesPayload(): Promise<ServicesPayload> {
     .services()
     .filter((r) => r.deleted)
     .map(({ id, name, url, node }) => ({ id, name, url, node }));
-  if (s.monitor.services().length) return { services: await s.monitor.views(), nodes: nodes(s), removed, sample: false };
+  if (s.monitor.services().length) {
+    const list = s.monitor.services();
+    const byId = new Map(list.map((x) => [x.id, x]));
+    // Two missed checks or more: a single failed check is a blip, not an incident.
+    const incidents = s.db
+      .incidents(Date.now() - 7 * 86_400_000, 2 * INTERVAL_S * 1000)
+      .filter((i) => byId.has(i.id))
+      .map((i) => ({ ...i, name: byId.get(i.id)!.name, node: byId.get(i.id)!.node }));
+    return { services: await s.monitor.views(), incidents, nodes: nodes(s), removed, sample: false };
+  }
   // No real services yet: show the sample ones so the screen isn't empty, without history.
   const items = await s.mockChecks.read();
   const services: ServiceView[] = items.map((i) => ({
