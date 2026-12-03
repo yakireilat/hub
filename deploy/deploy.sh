@@ -66,6 +66,7 @@ esac
 new=$1
 prev=$(cat .image 2>/dev/null || true)
 mkdir -p data/diun  # diun reads its watch list there; made here so it belongs to hub-web, not root
+[ -f data/diun/images.yml ] || echo '[]' > data/diun/images.yml  # diun won't start without it
 
 # A point kept by a failed deploy is replaced: the running state is the baseline now.
 rm -rf rollback && mkdir rollback

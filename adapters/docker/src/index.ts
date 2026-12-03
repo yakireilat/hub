@@ -87,6 +87,16 @@ export function tagPattern(tag: string): string | null {
   return `^${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+/g, "\\d+")}$`;
 }
 
+/** Is tag a a newer version than b? Compares their runs of digits as numbers: "7.0.10-ls2" > "7.0.9-ls30". */
+export function tagNewer(a: string, b: string): boolean {
+  const x = (a.match(/\d+/g) ?? []).map(Number);
+  const y = (b.match(/\d+/g) ?? []).map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] ?? -1) !== (y[i] ?? -1)) return (x[i] ?? -1) > (y[i] ?? -1);
+  }
+  return false;
+}
+
 export interface DiunImage {
   name: string;
   watch_repo?: boolean;
@@ -95,17 +105,17 @@ export interface DiunImage {
 }
 
 /**
- * diun's file-provider list for every image the nodes run, once per image. A pinned tag watches its repo
- * for newer tags of the same shape (all of them compared: several don't sort as semver); an unversioned
- * tag watches its own digest. Tags that are commit hashes (images built here, like hub-web) are left out.
+ * diun's file-provider list for every pinned image the nodes run, once per image: each watches its repo for
+ * tags of the same shape (all of them compared: several don't sort as semver). Unversioned tags (latest:
+ * here, images built on the node) and commit-hash tags (hub-web) are left out.
  */
 export function diunWatchList(containers: Pick<ContainerView, "image">[]): DiunImage[] {
   const seen = new Map<string, DiunImage>();
   for (const { image } of containers) {
     const { tag } = splitImage(image);
-    if (seen.has(image) || /^[0-9a-f]{7,64}$/.test(tag) || image.startsWith("sha256:")) continue;
     const p = tagPattern(tag);
-    seen.set(image, p ? { name: image, watch_repo: true, max_tags: 0, include_tags: [p] } : { name: image });
+    if (!p || seen.has(image) || /^[0-9a-f]{7,64}$/.test(tag) || image.startsWith("sha256:")) continue;
+    seen.set(image, { name: image, watch_repo: true, max_tags: 0, include_tags: [p] });
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

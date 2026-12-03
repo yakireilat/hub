@@ -7,7 +7,7 @@ import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
-import { createDocker, diunWatchList, splitImage } from "@hub/adapter-docker";
+import { createDocker, diunWatchList, splitImage, tagNewer } from "@hub/adapter-docker";
 import { createAlerts, webhookSender } from "./alerts";
 import {
   createHub,
@@ -143,6 +143,7 @@ export function startScheduler() {
       // Prune, and refresh diun's watch list, about once an hour.
       if (ticks++ % Math.max(1, Math.round(3600 / INTERVAL_S)) === 0) {
         await writeDiunList();
+        await updatesDigest();
         s.db.prune(Date.now() - HISTORY_DAYS * 86_400_000);
         s.db.pruneAudit(Date.now() - s.config.api.audit_days * 86_400_000);
       }
@@ -527,20 +528,56 @@ export async function writeDiunList() {
   renameSync(`${file}.tmp`, file);
 }
 
-/** One diun webhook call (a new tag, or a new digest of an unversioned tag), sent on as an email. */
-export async function imageUpdate(body: { status?: unknown; image?: unknown; hub_link?: unknown }): Promise<ActResult> {
-  const image = typeof body.image === "string" ? body.image.replace(/^docker\.io\/(library\/)?/, "") : "";
+const AVAILABLE = "updates.available";
+const SENT_DAY = "updates.sent_day";
+const bare = (repo: string) => repo.replace(/^docker\.io\/(library\/)?/, "");
+
+/** Newest tag seen per repo, from diun: { "lscr.io/linuxserver/radarr": "7.0.4.11000-ls330" }. */
+function available(): Record<string, string> {
+  try {
+    return JSON.parse(hubDb().getSetting(AVAILABLE) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * One diun webhook call: a tag diun hasn't seen before. Kept only if it is newer than what a node runs (diun
+ * also reports every older tag the first time it reads a repo); nothing is sent here, the daily digest does.
+ */
+export function imageUpdate(body: { image?: unknown }): ActResult {
+  const image = typeof body.image === "string" ? bare(body.image) : "";
   if (!image || !/^[\w./:@-]{1,300}$/.test(image)) return { ok: false, message: "Send diun's webhook body: image is missing." };
   const { repo, tag } = splitImage(image);
-  const nodes = [...imageNodes.entries()].filter(([i]) => splitImage(i).repo.replace(/^docker\.io\/(library\/)?/, "") === repo).flatMap(([, n]) => n);
-  const where = nodes.length ? [...new Set(nodes)].join(", ") : "a node";
-  const name = repo.split("/").pop();
-  const [title, line] =
-    body.status === "update"
-      ? [`${name}:${tag} was rebuilt`, `${image} has a new build; pull it on ${where}.`]
-      : [`${name} ${tag} is out`, `${image} is available; ${where} runs an older version.`];
-  const link = typeof body.hub_link === "string" && /^https:\/\//.test(body.hub_link) ? `\n${body.hub_link}` : "";
+  const running = [...imageNodes.keys()].filter((i) => bare(splitImage(i).repo) === repo).map((i) => splitImage(i).tag);
+  const all = available();
+  if (!running.some((r) => tagNewer(tag, r)) || (all[repo] && !tagNewer(tag, all[repo]))) return { ok: true, message: "Not newer; kept quiet." };
+  hubDb().setSetting(AVAILABLE, JSON.stringify({ ...all, [repo]: tag }));
+  return { ok: true, message: "Kept for the daily digest." };
+}
+
+/**
+ * One email a day (after 08:00 UTC, so after diun's 09:00 check) listing every image that a node runs in an older
+ * version than the newest seen. Nothing outstanding, no email. An image updated on its node drops off the list.
+ */
+async function updatesDigest(now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  if (now.getUTCHours() < 8 || hubDb().getSetting(SENT_DAY) === day || !imageNodes.size) return;
+  const all = available();
+  const lines: string[] = [];
+  const keep: Record<string, string> = {};
+  for (const [image, nodes] of imageNodes) {
+    const { repo, tag } = splitImage(image);
+    const newest = all[bare(repo)];
+    if (newest && tagNewer(newest, tag)) {
+      lines.push(`${nodes.join(", ")}: ${bare(repo).split("/").pop()} ${tag} → ${newest}`);
+      keep[bare(repo)] = newest;
+    }
+  }
+  hubDb().setSetting(AVAILABLE, JSON.stringify(keep));
+  hubDb().setSetting(SENT_DAY, day);
   const send = notifySender();
-  if (send) await send(`Update: ${title}`, "info", `${line}${link}`);
-  return { ok: true, message: send ? "Sent." : "No HUB_NOTIFY_WEBHOOK; nothing sent." };
+  if (send && lines.length) {
+    await send(`Updates: ${lines.length} image${lines.length === 1 ? "" : "s"} behind`, "info", lines.sort().join("\n"));
+  }
 }
