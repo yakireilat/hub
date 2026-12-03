@@ -37,7 +37,15 @@ describe("docker", () => {
 });
 
 describe("diun watch list", () => {
-  it("watches newer tags of the same shape, digests of unversioned tags, and skips commit-hash tags", async () => {
+  it("orders versions by their numbers, not as text", async () => {
+    const { tagNewer } = await import("./index");
+    expect(tagNewer("7.0.10.1-ls2", "7.0.9.5-ls30")).toBe(true);
+    expect(tagNewer("v6.6.0", "v11.5.0")).toBe(false);
+    expect(tagNewer("12.4.1", "12.4")).toBe(true);
+    expect(tagNewer("v1.0.1", "v1.0.1")).toBe(false);
+  });
+
+  it("watches newer tags of the same shape, and skips unversioned and commit-hash tags", async () => {
     const { diunWatchList, tagPattern } = await import("./index");
     expect(tagPattern("v1.6.2-ls373")).toBe(String.raw`^v\d+\.\d+\.\d+-ls\d+$`);
     expect(new RegExp(tagPattern("5.3.0_v2.1.2-ls487")!).test("5.3.1_v2.1.2-ls490")).toBe(true);
@@ -51,7 +59,6 @@ describe("diun watch list", () => {
         { image: "localhost:5000/tool" },
       ]),
     ).toEqual([
-      { name: "localhost:5000/tool" },
       { name: "postgres:18.1-alpine", watch_repo: true, max_tags: 0, include_tags: [String.raw`^\d+\.\d+-alpine$`] },
     ]);
   });
