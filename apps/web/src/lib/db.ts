@@ -35,6 +35,8 @@ const MIGRATIONS = [
 ];
 
 export interface HubDb extends CheckStore {
+  /** Always present here: SQLite sums the history itself (see CheckStore.summary). */
+  summary: NonNullable<CheckStore["summary"]>;
   services(): StoredService[];
   saveService(s: StoredService): void;
   setDeleted(id: string, deleted: boolean): void;

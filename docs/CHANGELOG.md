@@ -29,3 +29,4 @@
 - Synced from core-01 (source of truth): Finance and Jellystat in hub.yaml; the live Hub TV and mesh.net nginx blocks in deploy/nginx.
 - Step 0: no sample notes in the real hub (Today, palette, TV); deploy refuses to overwrite a hub.yaml edited on core-01; deploy backups include a consistent VACUUM INTO copy of hub.db; Node heap capped at 160 MB; a contract test for the Today JSON the TV reads.
 - Memory: uptime history is summed in SQLite instead of loading a week of checks (~230k rows) into memory on every Services, nodes or public-status read; public status and node tiles read the latest status only.
+- Deploy: no more backup tarballs. Each deploy makes one rollback point (previous image, compose.yml, hub.yaml, hub.db copy) that stays until `deploy.sh --done` after checking, or `deploy.sh --rollback`; a failed deploy rolls back by itself and keeps it.
