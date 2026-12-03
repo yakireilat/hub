@@ -1,43 +1,45 @@
-/* Generated from src/index.ts by hand — keep both in sync (a unit test checks it). */
+/* Generated from src/index.ts by hand — keep both in sync (a unit test checks it).
+   The theme boot script in layout.tsx sets data-theme before first paint: the stored choice, or the
+   system's light/dark setting when the choice is "system" (the default). */
 :root,
-[data-theme="dark"] {
-  --hub-ground: #0D0E11;
-  --hub-rail: #0F1014;
-  --hub-surface: #16181D;
-  --hub-raised: #1D2027;
-  --hub-border: #2A2E37;
-  --hub-divider: #23262E;
-  --hub-text: #ECEDEF;
-  --hub-text-soft: #C9CCD2;
-  --hub-muted: #9AA0AB;
-  --hub-accent: #F0B44C;
-  --hub-accent-soft: #F7CB7A;
-  --hub-on-accent: #0D0E11;
-  --hub-up: #5BC58E;
-  --hub-slow: #F0B44C;
-  --hub-failed: #F2797A;
-  --hub-info: #7AA7F5;
-  --hub-idle: #9AA0AB;
-  color-scheme: dark;
+[data-theme="light"] {
+  --hub-ground: #F2F2F7;
+  --hub-rail: rgba(246, 246, 248, 0.78);
+  --hub-surface: #FFFFFF;
+  --hub-raised: #E9E9EE;
+  --hub-border: rgba(60, 60, 67, 0.18);
+  --hub-divider: rgba(60, 60, 67, 0.12);
+  --hub-text: #000000;
+  --hub-text-soft: #3A3A3F;
+  --hub-muted: #6C6C70;
+  --hub-accent: #0062CC;
+  --hub-accent-soft: #004FA3;
+  --hub-on-accent: #FFFFFF;
+  --hub-up: #248A3D;
+  --hub-slow: #B25000;
+  --hub-failed: #D70015;
+  --hub-info: #0071A4;
+  --hub-idle: #6C6C70;
+  color-scheme: light;
 }
 
-[data-theme="light"] {
-  --hub-ground: #F7F7F5;
-  --hub-rail: #EFEFEC;
-  --hub-surface: #FFFFFF;
-  --hub-raised: #F1F1EE;
-  --hub-border: #DCDCD6;
-  --hub-divider: #E6E6E1;
-  --hub-text: #16171A;
-  --hub-text-soft: #33363D;
-  --hub-muted: #5E636D;
-  --hub-accent: #9A6200;
-  --hub-accent-soft: #7A4D00;
+[data-theme="dark"] {
+  --hub-ground: #000000;
+  --hub-rail: rgba(28, 28, 30, 0.72);
+  --hub-surface: #1C1C1E;
+  --hub-raised: #2C2C2E;
+  --hub-border: rgba(84, 84, 88, 0.55);
+  --hub-divider: rgba(84, 84, 88, 0.4);
+  --hub-text: #FFFFFF;
+  --hub-text-soft: #D1D1D6;
+  --hub-muted: #98989F;
+  --hub-accent: #0A84FF;
+  --hub-accent-soft: #409CFF;
   --hub-on-accent: #FFFFFF;
-  --hub-up: #1E7A4C;
-  --hub-slow: #8F5A00;
-  --hub-failed: #B42828;
-  --hub-info: #2459B8;
-  --hub-idle: #5E636D;
-  color-scheme: light;
+  --hub-up: #30D158;
+  --hub-slow: #FF9F0A;
+  --hub-failed: #FF453A;
+  --hub-info: #64D2FF;
+  --hub-idle: #98989F;
+  color-scheme: dark;
 }

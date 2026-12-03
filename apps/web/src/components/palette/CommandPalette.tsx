@@ -108,8 +108,8 @@ export function CommandPalette({
       onOpenChange={(o) => (o ? onOpenChange(true) : close())}
       label="Command palette"
       shouldFilter={false}
-      overlayClassName="fixed inset-0 z-40 bg-black/60"
-      contentClassName="fixed inset-x-3 top-[12vh] z-50 mx-auto max-w-[760px] overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+      overlayClassName="fixed inset-0 z-40 bg-black/30"
+      contentClassName="fixed inset-x-3 top-[12vh] z-50 mx-auto max-w-[680px] overflow-hidden rounded-[22px] border border-line bg-surface/90 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-2xl backdrop-saturate-150"
     >
       <div className="flex min-h-15 items-center gap-3 border-b border-divider px-4">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-muted">
@@ -120,7 +120,7 @@ export function CommandPalette({
           value={raw}
           onValueChange={setRaw}
           placeholder="Search or run…  > actions  # notes  @ calendar  / services"
-          className="min-h-14 flex-1 bg-transparent text-lg text-fg outline-none placeholder:text-muted focus-visible:outline-none"
+          className="min-h-14 flex-1 bg-transparent text-xl text-fg outline-none placeholder:text-muted focus-visible:outline-none"
           onKeyDown={(e) => {
             if (e.key === "Tab") {
               e.preventDefault();
@@ -129,7 +129,7 @@ export function CommandPalette({
             }
           }}
         />
-        <kbd className="rounded-[5px] border border-line px-1.5 py-0.5 font-mono text-xs text-muted">esc</kbd>
+        <kbd className="font-sans text-xs text-muted">esc</kbd>
       </div>
 
       <div role="tablist" aria-label="Scope" className="flex flex-wrap gap-2 border-b border-divider px-4 py-3">
@@ -166,7 +166,7 @@ export function CommandPalette({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run(c, true);
                 }}
-                className="group mx-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] px-2.5 data-[selected=true]:bg-raised"
+                className="group mx-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] px-2.5 data-[selected=true]:bg-accent/15"
               >
                 <span aria-hidden="true" className={`flex size-7 items-center justify-center rounded-[7px] bg-raised font-mono text-xs ${g.tone}`}>
                   {g.icon}

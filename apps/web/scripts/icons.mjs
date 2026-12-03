@@ -4,8 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
 
-const ACCENT = "#F0B44C"; // packages/tokens color.dark.accent
-const ON_ACCENT = "#0D0E11"; // packages/tokens color.dark.onAccent
+const ACCENT = "#0A84FF"; // packages/tokens color.dark.accent
+const ON_ACCENT = "#FFFFFF"; // packages/tokens color.dark.onAccent
 const out = path.join(import.meta.dirname, "../public/icons");
 mkdirSync(out, { recursive: true });
 

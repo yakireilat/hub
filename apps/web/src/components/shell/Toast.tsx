@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             data-testid="toast"
-            className="pointer-events-auto flex items-center gap-3 rounded-[10px] border border-line bg-raised px-4 py-2.5 text-sm text-fg shadow-lg"
+            className="pointer-events-auto flex items-center gap-3 rounded-full border border-line bg-surface/90 px-4 py-2 text-sm text-fg shadow-[0_8px_30px_rgba(0,0,0,0.18)] backdrop-blur-xl"
           >
             <span>
               <span className={t.ok ? "text-st-up" : "text-st-failed"}>{t.ok ? "● " : "■ "}</span>
@@ -53,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   t.action!.run();
                   setToasts((all) => all.filter((x) => x.id !== t.id));
                 }}
-                className="min-h-9 rounded-lg px-2.5 font-semibold text-accent hover:bg-surface"
+                className="min-h-9 rounded-full px-2.5 font-semibold text-accent hover:bg-raised"
               >
                 {t.action.label}
               </button>

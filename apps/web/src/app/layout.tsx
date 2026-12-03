@@ -1,6 +1,4 @@
 import { color } from "@hub/tokens";
-import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/AppShell";
@@ -17,7 +15,7 @@ export const metadata: Metadata = {
   description: "The front door of the Mesh",
   applicationName: "Hub",
   // iPhone: Share → Add to Home Screen opens the hub full screen, with this icon.
-  appleWebApp: { capable: true, title: "Hub", statusBarStyle: "black" },
+  appleWebApp: { capable: true, title: "Hub", statusBarStyle: "default" },
   icons: {
     icon: [{ url: `${base}/icons/icon.svg`, type: "image/svg+xml" }, { url: `${base}/icons/icon-192.png`, sizes: "192x192" }],
     apple: [{ url: `${base}/icons/apple-touch-icon.png`, sizes: "180x180" }],
@@ -27,7 +25,10 @@ export const metadata: Metadata = {
   other: { "apple-mobile-web-app-capable": "yes" },
 };
 export const viewport: Viewport = {
-  themeColor: color.dark.ground,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: color.light.ground },
+    { media: "(prefers-color-scheme: dark)", color: color.dark.ground },
+  ],
   width: "device-width",
   initialScale: 1,
   // Lets the tab bar sit above the iPhone home indicator (see its safe-area padding).
@@ -35,13 +36,13 @@ export const viewport: Viewport = {
 };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
         {/* With credentials, so Authelia lets the manifest through. */}
         <link rel="manifest" href={`${base}/manifest.webmanifest`} crossOrigin="use-credentials" />
       </head>
-      <body className="font-sans text-sm antialiased">
+      <body className="font-sans text-[15px] leading-snug antialiased">
         <HubProvider>
           <ToastProvider>
             <AppShell>{children}</AppShell>
