@@ -9,6 +9,10 @@ const QUERIES = {
   tempC: "max by (instance) (node_hwmon_temp_celsius) or max by (instance) (node_thermal_zone_temp)",
 } as const;
 
+/** % used per real filesystem; bind mounts of one device are folded together in code. */
+const FS = 'fstype=~"ext[234]|xfs|btrfs|zfs|ntfs|exfat",mountpoint!~"/boot.*"';
+const DISKS = `100 * (1 - node_filesystem_avail_bytes{${FS}} / node_filesystem_size_bytes{${FS}})`;
+
 interface Sample {
   metric: Record<string, string>;
   value: [number, string];
@@ -39,8 +43,9 @@ export async function nodeMetrics(
   fetchFn: typeof fetch = fetch,
 ): Promise<{ byName: Map<string, NodeMetrics>; exporters: Exporter[] }> {
   const keys = Object.keys(QUERIES) as (keyof typeof QUERIES)[];
-  const [uname, ...results] = await Promise.all([
+  const [uname, disks, ...results] = await Promise.all([
     query(base, "node_uname_info", fetchFn),
+    query(base, DISKS, fetchFn),
     ...keys.map((k) => query(base, QUERIES[k], fetchFn)),
   ]);
   const byInstance = new Map<string, NodeMetrics>();
@@ -54,6 +59,20 @@ export async function nodeMetrics(
       byInstance.set(inst, m);
     }
   });
+  // One entry per device, at its shortest mount point; the root filesystem first.
+  const devices = new Map<string, { inst: string; mount: string; pct: number }>();
+  for (const s of disks) {
+    const { instance: inst, device, mountpoint: mount } = s.metric;
+    const pct = Number(s.value[1]);
+    if (!inst || !device || !mount || !Number.isFinite(pct)) continue;
+    const key = `${inst} ${device}`;
+    const seen = devices.get(key);
+    if (!seen || mount.length < seen.mount.length) devices.set(key, { inst, mount, pct });
+  }
+  for (const d of [...devices.values()].sort((a, b) => a.mount.length - b.mount.length || a.mount.localeCompare(b.mount))) {
+    const m = byInstance.get(d.inst);
+    if (m) (m.disks ??= []).push({ mount: d.mount, pct: d.pct });
+  }
   const out = new Map<string, NodeMetrics>();
   for (const [inst, m] of byInstance) {
     out.set(inst.toLowerCase(), m);

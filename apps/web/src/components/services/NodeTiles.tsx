@@ -40,6 +40,12 @@ function Meter({ label, pct, text, sub }: { label: string; pct: number | null; t
   );
 }
 
+/** "Disk" when a machine has one; with more, "System" for / and the mount's last folder for the rest. */
+function diskName(mount: string, count: number) {
+  if (count === 1) return "Disk";
+  return mount === "/" ? "System" : mount.split("/").filter(Boolean).pop()!.replace(/^./, (c) => c.toUpperCase());
+}
+
 const gb = (bytes: number) => `${(bytes / 1e9).toFixed(bytes >= 1e10 ? 0 : 1)} GB`;
 
 function presenceLine(n: NodeView): { status: "up" | "idle" | "info"; text: string } {
@@ -56,7 +62,13 @@ function Tile({ n, tailscaleOn }: { n: NodeView; tailscaleOn: boolean }) {
   const summary = [
     p?.text,
     n.services ? `${n.services} services${n.failing ? `, ${n.failing} failing` : ""}` : null,
-    m ? `CPU ${Math.round(m.cpu ?? 0)}%, memory ${Math.round(m.memory ?? 0)}%, disk ${Math.round(m.disk ?? 0)}%` : null,
+    m
+      ? `CPU ${Math.round(m.cpu ?? 0)}%, memory ${Math.round(m.memory ?? 0)}%, ${
+          m.disks && m.disks.length > 1
+            ? m.disks.map((d) => `${diskName(d.mount, m.disks!.length).toLowerCase()} disk ${Math.round(d.pct)}%`).join(", ")
+            : `disk ${Math.round(m.disk ?? 0)}%`
+        }`
+      : null,
   ]
     .filter(Boolean)
     .join(". ");
@@ -76,7 +88,7 @@ function Tile({ n, tailscaleOn }: { n: NodeView; tailscaleOn: boolean }) {
         </p>
       )}
       {m ? (
-        <div className="flex justify-between gap-1">
+        <div className="flex flex-wrap justify-between gap-x-1 gap-y-2">
           <Meter label="CPU" pct={m.cpu} text={m.cpu === null ? "—" : `${Math.round(m.cpu)}%`} />
           <Meter
             label="RAM"
@@ -84,7 +96,13 @@ function Tile({ n, tailscaleOn }: { n: NodeView; tailscaleOn: boolean }) {
             text={m.memory === null ? "—" : `${Math.round(m.memory)}%`}
             sub={m.memory !== null && m.memoryTotalBytes ? gb((m.memory / 100) * m.memoryTotalBytes) : undefined}
           />
-          <Meter label="Disk" pct={m.disk} text={m.disk === null ? "—" : `${Math.round(m.disk)}%`} />
+          {m.disks?.length ? (
+            m.disks.map((d) => (
+              <Meter key={d.mount} label={diskName(d.mount, m.disks!.length)} pct={d.pct} text={`${Math.round(d.pct)}%`} />
+            ))
+          ) : (
+            <Meter label="Disk" pct={m.disk} text={m.disk === null ? "—" : `${Math.round(m.disk)}%`} />
+          )}
           {m.tempC !== null && <Meter label="Temp" pct={Math.min(100, (m.tempC / 95) * 100)} text={`${Math.round(m.tempC)}°`} />}
         </div>
       ) : (

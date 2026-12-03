@@ -17,16 +17,16 @@ export function Icon({ name, size = 20, className }: { name: keyof typeof PATHS 
   );
 }
 
-/** The hub's mark: six nodes in a ring, each linked to the hub at the centre (same drawing as the app icon). */
+/** The hub's mark: a triangular lattice of six nodes, the hub in blue (same drawing as the app icon). */
 export function Logo({ size = 32 }: { size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="flex flex-none items-center justify-center rounded-[22%] bg-gradient-to-b from-[#3D9BFF] to-[#0062D6] text-white shadow-sm"
+      className="flex flex-none items-center justify-center rounded-[22%] bg-gradient-to-b from-[#2A2D35] to-[#0E0F13] shadow-sm ring-1 ring-white/10"
       style={{ width: size, height: size }}
     >
-      <svg viewBox="0 0 512 512" width={size * 0.86} height={size * 0.86}>
-        <path d="M256 106 L386 181 L386 331 L256 406 L126 331 L126 181Z" fill="none" stroke="currentColor" strokeWidth="18" strokeLinejoin="round" opacity="0.55"/><path d="M256 256L256 106 M256 256L386 181 M256 256L386 331 M256 256L256 406 M256 256L126 331 M256 256L126 181" stroke="currentColor" strokeWidth="14" strokeLinecap="round" opacity="0.8"/><g fill="currentColor"><circle cx="256" cy="106" r="30"/><circle cx="386" cy="181" r="30"/><circle cx="386" cy="331" r="30"/><circle cx="256" cy="406" r="30"/><circle cx="126" cy="331" r="30"/><circle cx="126" cy="181" r="30"/><circle cx="256" cy="256" r="50"/></g>
+      <svg viewBox="0 0 512 512" width={size * 0.84} height={size * 0.84}>
+        <path d="M256 86L180 218 M256 86L332 218 M180 218L332 218 M180 218L104 350 M180 218L256 350 M332 218L256 350 M332 218L408 350 M104 350L256 350 M256 350L408 350" fill="none" stroke="#fff" strokeOpacity="0.9" strokeWidth="17" strokeLinecap="round"/><circle cx="256" cy="86" r="23" fill="#fff"/><circle cx="180" cy="218" r="23" fill="#fff"/><circle cx="104" cy="350" r="23" fill="#fff"/><circle cx="256" cy="350" r="23" fill="#fff"/><circle cx="408" cy="350" r="23" fill="#fff"/><circle cx="332" cy="218" r="30" fill="#0A84FF" stroke="#fff" strokeWidth="10"/>
       </svg>
     </span>
   );

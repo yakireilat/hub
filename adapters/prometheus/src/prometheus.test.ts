@@ -12,11 +12,28 @@ describe("nodeMetrics", () => {
       if (q.includes("node_cpu_seconds_total")) return vec([[{ instance: "node-exporter:9100" }, 34.2]]);
       if (q.startsWith("100 * (1 - node_memory")) return vec([[{ instance: "node-exporter:9100" }, 71]]);
       if (q === "node_memory_MemTotal_bytes") return vec([[{ instance: "node-exporter:9100" }, 8e9]]);
-      if (q.includes("node_filesystem")) return vec([[{ instance: "node-exporter:9100" }, 18]]);
+      if (q.includes('mountpoint="/"')) return vec([[{ instance: "node-exporter:9100" }, 18]]);
+      if (q.includes("node_filesystem"))
+        return vec([
+          [{ instance: "node-exporter:9100", device: "/dev/sda1", mountpoint: "/mnt/media/library" }, 26],
+          [{ instance: "node-exporter:9100", device: "/dev/sda1", mountpoint: "/mnt/media" }, 26],
+          [{ instance: "node-exporter:9100", device: "/dev/mapper/root", mountpoint: "/" }, 18],
+        ]);
       return vec([]); // no temperature sensors
     };
     const { byName: m, exporters } = await nodeMetrics("http://prometheus:9090", fetchFn);
-    expect(m.get("core-01")).toEqual({ cpu: 34.2, memory: 71, memoryTotalBytes: 8e9, disk: 18, tempC: null });
+    expect(m.get("core-01")).toEqual({
+      cpu: 34.2,
+      memory: 71,
+      memoryTotalBytes: 8e9,
+      disk: 18,
+      // One per device (a bind mount folds into its disk), root first.
+      disks: [
+        { mount: "/", pct: 18 },
+        { mount: "/mnt/media", pct: 26 },
+      ],
+      tempC: null,
+    });
     expect(m.get("node-exporter:9100")).toBe(m.get("core-01"));
     expect(exporters).toEqual([{ instance: "node-exporter:9100", hostname: "core-01", metrics: m.get("core-01") }]);
   });

@@ -5,12 +5,25 @@ import { useEffect, useState } from "react";
 type Choice = "system" | "light" | "dark";
 const ORDER: Choice[] = ["system", "light", "dark"];
 
+/** The choice lives in a cookie (Authelia needs cookies, so they always work here) and in localStorage. */
 function stored(): Choice {
+  const c = /(?:^|; )hub-theme=(light|dark)/.exec(document.cookie)?.[1];
+  if (c === "light" || c === "dark") return c;
   try {
     const v = localStorage.getItem("hub-theme");
     return v === "light" || v === "dark" ? v : "system";
   } catch {
     return "system";
+  }
+}
+
+function save(c: Choice) {
+  document.cookie = c === "system" ? "hub-theme=; path=/; max-age=0" : `hub-theme=${c}; path=/; max-age=31536000; samesite=lax`;
+  try {
+    if (c === "system") localStorage.removeItem("hub-theme");
+    else localStorage.setItem("hub-theme", c);
+  } catch {
+    // Storage blocked: the cookie still keeps the choice.
   }
 }
 
@@ -37,12 +50,7 @@ export function ThemeToggle() {
     const c = ORDER[(ORDER.indexOf(choice) + 1) % ORDER.length] ?? "system";
     setChoice(c);
     apply(c);
-    try {
-      if (c === "system") localStorage.removeItem("hub-theme");
-      else localStorage.setItem("hub-theme", c);
-    } catch {
-      // Private mode: the choice lasts for this page only.
-    }
+    save(c);
   }
 
   const label = { system: "Appearance: automatic", light: "Appearance: light", dark: "Appearance: dark" }[choice];
@@ -74,4 +82,4 @@ export function ThemeToggle() {
 }
 
 /** Inline before paint: the stored choice, else the device's setting, so there is never a wrong-theme flash. */
-export const themeBootScript = `try{var t=localStorage.getItem("hub-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`;
+export const themeBootScript = `try{var m=/(?:^|; )hub-theme=(light|dark)/.exec(document.cookie),t=m?m[1]:null;if(!t)try{t=localStorage.getItem("hub-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`;

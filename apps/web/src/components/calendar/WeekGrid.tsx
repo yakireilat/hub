@@ -94,7 +94,11 @@ export function WeekGrid({
   return (
     <div className="overflow-hidden rounded-[18px] bg-surface" data-testid="week-grid">
       {/* Day headers and the all-day row stay put while the hours scroll. */}
-      <div className="grid border-b border-divider" style={{ gridTemplateColumns: "56px repeat(7, minmax(0, 1fr))" }}>
+      {/* Both parts reserve the scrollbar's width, so the header's day columns line up with the hours below. */}
+      <div
+        className="grid overflow-y-hidden border-b border-divider [scrollbar-gutter:stable]"
+        style={{ gridTemplateColumns: "56px repeat(7, minmax(0, 1fr))" }}
+      >
         <div />
         {data.days.map((d) => {
           const isToday = d.date === data.today;
@@ -116,6 +120,8 @@ export function WeekGrid({
               <div key={d.date} className="flex min-h-8 flex-col gap-0.5 border-l border-t border-divider p-0.5">
                 {d.events
                   .filter((e) => e.allDay)
+                  // The same holiday from two calendars shows once.
+                  .filter((e, i, all) => all.findIndex((o) => o.allDay && o.title === e.title) === i)
                   .map((e) => (
                     <button
                       key={e.id}
@@ -133,7 +139,7 @@ export function WeekGrid({
         )}
       </div>
 
-      <div ref={scroller} className="max-h-[68vh] overflow-y-auto">
+      <div ref={scroller} className="max-h-[68vh] overflow-y-auto [scrollbar-gutter:stable]">
         <div className="relative grid" style={{ gridTemplateColumns: "56px repeat(7, minmax(0, 1fr))", height: 24 * HOUR_PX }}>
           <div className="relative">
             {HOURS.slice(1).map((h) => (

@@ -7,16 +7,17 @@ import { chromium } from "@playwright/test";
 const out = path.join(import.meta.dirname, "../public/icons");
 mkdirSync(out, { recursive: true });
 
-// The mesh mark: six nodes in a ring, each linked to the hub at the centre. Keep in sync with Logo in
+// The mesh mark: a triangular lattice of six nodes, the hub in blue. Keep in sync with Logo in
 // src/components/shell/icons.tsx.
-const MARK = `<path d="M256 106 L386 181 L386 331 L256 406 L126 331 L126 181Z" fill="none" stroke="#fff" stroke-width="18" stroke-linejoin="round" opacity="0.55"/><path d="M256 256L256 106 M256 256L386 181 M256 256L386 331 M256 256L256 406 M256 256L126 331 M256 256L126 181" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity="0.8"/><g fill="#fff"><circle cx="256" cy="106" r="30"/><circle cx="386" cy="181" r="30"/><circle cx="386" cy="331" r="30"/><circle cx="256" cy="406" r="30"/><circle cx="126" cy="331" r="30"/><circle cx="126" cy="181" r="30"/><circle cx="256" cy="256" r="50"/></g>`;
+const MARK = `<path d="M256 86L180 218 M256 86L332 218 M180 218L332 218 M180 218L104 350 M180 218L256 350 M332 218L256 350 M332 218L408 350 M104 350L256 350 M256 350L408 350" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="17" stroke-linecap="round"/><circle cx="256" cy="86" r="23" fill="#fff"/><circle cx="180" cy="218" r="23" fill="#fff"/><circle cx="104" cy="350" r="23" fill="#fff"/><circle cx="256" cy="350" r="23" fill="#fff"/><circle cx="408" cy="350" r="23" fill="#fff"/><circle cx="332" cy="218" r="30" fill="#0A84FF" stroke="#fff" stroke-width="10"/>`;
 
-/** The mark on a system-blue tile. `full` fills the square and shrinks the mark into the safe zone (iOS and
+/** The mark on a graphite tile. `full` fills the square and shrinks the mark into the safe zone (iOS and
  * maskable icons crop corners themselves). */
 const svg = (full) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D9BFF"/><stop offset="1" stop-color="#0062D6"/></linearGradient></defs>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2D35"/><stop offset="1" stop-color="#0E0F13"/></linearGradient></defs>
   <rect width="512" height="512" rx="${full ? 0 : 114}" fill="url(#g)"/>
-  <g transform="translate(256 256) scale(${full ? 0.78 : 0.86}) translate(-256 -256)">${MARK}</g>
+  ${full ? "" : '<rect x="1" y="1" width="510" height="510" rx="113" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/>'}
+  <g transform="translate(256 256) scale(${full ? 0.72 : 0.84}) translate(-256 -256)">${MARK}</g>
 </svg>`;
 
 writeFileSync(path.join(out, "icon.svg"), svg(false));
