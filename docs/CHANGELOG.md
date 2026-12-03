@@ -33,3 +33,4 @@
 - Redesign step 1: system-native tokens (grouped grey grounds, system blue, the device's own font; light, dark or automatic), translucent sidebar and toolbar with icons, phone tab bar Today/Inbox/Calendar/Services with an Inbox badge, Spotlight-style palette, blue app icons; Geist and the Notes/Docs/Spaces placeholders removed.
 - Redesign step 2: Today opens with summary tiles (needs you, services up, runs, events left), then Needs attention and Up next with a red now-line, and a Services list; cards are borderless and rounded, buttons are pills, times use the system font's tabular figures.
 - Redesign step 3: Services as grouped lists per node with an All / Issues control, node tiles with CPU, RAM, disk and temperature rings (number inside, tone past 80 % and 90 %).
+- Redesign step 4: Inbox, Calendar, Automations and Settings in the same style: large titles, segmented Inbox views, pill buttons, rounded grouped cards, tabular times.

@@ -96,7 +96,7 @@ export function EventEditor({
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-2xl"
       >
-        <h2 id={`${id}-heading`} className="text-lg font-semibold">
+        <h2 id={`${id}-heading`} className="text-[20px] font-semibold tracking-tight">
           {heading}
         </h2>
 

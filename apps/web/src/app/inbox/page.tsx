@@ -131,7 +131,7 @@ export default function InboxPage() {
       </p>
     );
   }
-  if (!data) return <div aria-busy="true" aria-label="Loading the Inbox" className="h-64 animate-pulse rounded-xl bg-surface" />;
+  if (!data) return <div aria-busy="true" aria-label="Loading the Inbox" className="h-64 animate-pulse rounded-[18px] bg-surface" />;
 
   const count = (r: Route) => data.entries.filter((e) => e.item.route === r).length;
   const shown = data.entries.filter((e) => e.item.route === tab && (!source || e.item.source === source));
@@ -139,9 +139,9 @@ export default function InboxPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[30px] font-semibold tracking-tight">Inbox</h1>
+      <h1 className="text-[34px] font-bold leading-tight tracking-tight">Inbox</h1>
 
-      <div role="tablist" aria-label="Inbox views" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Inbox views" className="flex w-fit flex-wrap gap-0.5 rounded-[10px] bg-raised p-0.5 text-[13px] font-medium">
         {TABS.map((t) => (
           <button
             key={t.route}
@@ -152,9 +152,9 @@ export default function InboxPage() {
               setTab(t.route);
               setSelected(null);
             }}
-            className={`min-h-11 rounded-lg border px-3.5 ${tab === t.route ? "border-accent bg-accent/10 text-accent-soft" : "border-line text-fg-soft"}`}
+            className={`min-h-9 rounded-[8px] px-3.5 ${tab === t.route ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
           >
-            {t.label} <span className="font-mono text-xs text-muted">{count(t.route)}</span>
+            {t.label} <span className="tabular-nums text-muted">{count(t.route)}</span>
           </button>
         ))}
       </div>
@@ -198,7 +198,7 @@ export default function InboxPage() {
                 aria-pressed={current?.item.id === e.item.id}
                 aria-label={`${e.item.title}, ${e.item.context}`}
                 onClick={() => setSelected(e.item.id)}
-                className={`block w-full rounded-lg border px-3 text-left ${current?.item.id === e.item.id ? "border-line bg-raised" : "border-transparent hover:bg-surface"}`}
+                className={`block w-full rounded-[12px] px-3 text-left ${current?.item.id === e.item.id ? "bg-accent/12" : "hover:bg-surface"}`}
               >
                 {/* Actions live in the detail pane: no buttons inside this button. */}
                 <Item item={{ ...e.item, actions: [] }} variant="row" />

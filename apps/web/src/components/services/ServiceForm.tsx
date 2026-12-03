@@ -39,7 +39,7 @@ export function ServiceForm({
   return (
     <form
       aria-label={submitLabel}
-      className="flex flex-col gap-3 rounded-xl border border-accent bg-surface p-4"
+      className="flex flex-col gap-3 rounded-[18px] bg-surface p-4 ring-2 ring-accent/40"
       onKeyDown={(e) => e.key === "Escape" && onCancel()}
       onSubmit={(e) => {
         e.preventDefault();

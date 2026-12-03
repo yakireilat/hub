@@ -121,7 +121,7 @@ export default function AutomationsPage() {
       </p>
     );
   }
-  if (!data) return <div aria-busy="true" aria-label="Loading automations" className="h-64 animate-pulse rounded-xl bg-surface" />;
+  if (!data) return <div aria-busy="true" aria-label="Loading automations" className="h-64 animate-pulse rounded-[18px] bg-surface" />;
 
   const wf = data.workflows;
   const runs = wf.reduce((n, w) => n + w.runsToday, 0);
@@ -131,7 +131,7 @@ export default function AutomationsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-2">
-        <h1 className="text-[30px] font-semibold tracking-tight">Automations</h1>
+        <h1 className="text-[34px] font-bold leading-tight tracking-tight">Automations</h1>
         <p className="text-muted">
           {on} of {wf.length} on · {runs} runs in 24 h
           {failing > 0 && (
@@ -144,7 +144,7 @@ export default function AutomationsPage() {
       </div>
 
       {data.sample && (
-        <p className="rounded-xl border border-dashed border-line p-4 text-[13px] text-muted">
+        <p className="rounded-[18px] bg-surface p-4 text-[13px] text-muted">
           These are sample workflows. Set N8N_API_KEY in the hub&apos;s .env and the hub shows your real n8n workflows and runs.
         </p>
       )}

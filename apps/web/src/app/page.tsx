@@ -35,8 +35,8 @@ export default function TodayPage() {
       <div aria-busy="true" aria-label="Loading Today" className="flex flex-col gap-6">
         <div className="h-9 w-72 animate-pulse rounded-lg bg-surface" />
         <div className="grid gap-5 lg:grid-cols-2">
-          <div className="h-64 animate-pulse rounded-xl bg-surface" />
-          <div className="h-64 animate-pulse rounded-xl bg-surface" />
+          <div className="h-64 animate-pulse rounded-[18px] bg-surface" />
+          <div className="h-64 animate-pulse rounded-[18px] bg-surface" />
         </div>
       </div>
     );

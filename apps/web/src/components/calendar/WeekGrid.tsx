@@ -137,7 +137,7 @@ export function WeekGrid({
         <div className="relative grid" style={{ gridTemplateColumns: "56px repeat(7, minmax(0, 1fr))", height: 24 * HOUR_PX }}>
           <div className="relative">
             {HOURS.slice(1).map((h) => (
-              <span key={h} className="absolute right-2 -translate-y-1/2 font-mono text-[11px] text-muted" style={{ top: h * HOUR_PX }}>
+              <span key={h} className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-muted" style={{ top: h * HOUR_PX }}>
                 {String(h).padStart(2, "0")}:00
               </span>
             ))}

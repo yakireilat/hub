@@ -23,12 +23,12 @@ export function NewToken({ onDone }: { onDone: (created: boolean) => void }) {
 
   if (token) {
     return (
-      <section aria-labelledby={`${id}-made`} className="flex flex-col gap-3 rounded-xl border border-st-up/40 bg-surface p-4">
+      <section aria-labelledby={`${id}-made`} className="flex flex-col gap-3 rounded-[18px] bg-surface p-4 ring-2 ring-st-up/40">
         <h3 id={`${id}-made`} className="font-semibold">
           <span className="text-st-up">● Created</span> {token.name}
         </h3>
         <p className="text-[13px] text-muted">Copy it now. The hub keeps only a hash, so it can&apos;t show this again.</p>
-        <code data-testid="new-token" className="break-all rounded-lg border border-line bg-ground p-3 font-mono text-[13px]">
+        <code data-testid="new-token" className="break-all rounded-[10px] bg-raised p-3 font-mono text-[13px]">
           {token.value}
         </code>
         <div className="flex flex-wrap gap-2">
