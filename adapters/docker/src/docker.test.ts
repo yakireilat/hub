@@ -35,3 +35,24 @@ describe("docker", () => {
     await expect(d.restart("jellyfin")).resolves.toBeUndefined();
   });
 });
+
+describe("diun watch list", () => {
+  it("watches newer tags of the same shape, digests of unversioned tags, and skips commit-hash tags", async () => {
+    const { diunWatchList, tagPattern } = await import("./index");
+    expect(tagPattern("v1.6.2-ls373")).toBe(String.raw`^v\d+\.\d+\.\d+-ls\d+$`);
+    expect(new RegExp(tagPattern("5.3.0_v2.1.2-ls487")!).test("5.3.1_v2.1.2-ls490")).toBe(true);
+    expect(new RegExp(tagPattern("18.1-alpine")!).test("18.2")).toBe(false);
+    expect(tagPattern("latest")).toBeNull();
+    expect(
+      diunWatchList([
+        { image: "postgres:18.1-alpine" },
+        { image: "postgres:18.1-alpine" },
+        { image: "ghcr.io/yakireilat/hub-web:6788aa786783563ed8a4699c1d52255d4f85623c" },
+        { image: "localhost:5000/tool" },
+      ]),
+    ).toEqual([
+      { name: "localhost:5000/tool" },
+      { name: "postgres:18.1-alpine", watch_repo: true, max_tags: 0, include_tags: [String.raw`^\d+\.\d+-alpine$`] },
+    ]);
+  });
+});
