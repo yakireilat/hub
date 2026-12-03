@@ -71,3 +71,41 @@ export function createDocker(base: string, node: string, fetchFn: typeof fetch =
     },
   };
 }
+
+/** "lscr.io/linuxserver/radarr:7.0.3" → repo and tag; no tag means latest. */
+export function splitImage(image: string): { repo: string; tag: string } {
+  const at = image.lastIndexOf(":");
+  return at > image.lastIndexOf("/") ? { repo: image.slice(0, at), tag: image.slice(at + 1) } : { repo: image, tag: "latest" };
+}
+
+/**
+ * New tags shaped like this one: every run of digits may change, the rest stays. "v1.6.2-ls373" →
+ * ^v\d+\.\d+\.\d+-ls\d+$. null for a tag with no version in it (latest, stable…).
+ */
+export function tagPattern(tag: string): string | null {
+  if (!/\d/.test(tag)) return null;
+  return `^${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+/g, "\\d+")}$`;
+}
+
+export interface DiunImage {
+  name: string;
+  watch_repo?: boolean;
+  max_tags?: number;
+  include_tags?: string[];
+}
+
+/**
+ * diun's file-provider list for every image the nodes run, once per image. A pinned tag watches its repo
+ * for newer tags of the same shape (all of them compared: several don't sort as semver); an unversioned
+ * tag watches its own digest. Tags that are commit hashes (images built here, like hub-web) are left out.
+ */
+export function diunWatchList(containers: Pick<ContainerView, "image">[]): DiunImage[] {
+  const seen = new Map<string, DiunImage>();
+  for (const { image } of containers) {
+    const { tag } = splitImage(image);
+    if (seen.has(image) || /^[0-9a-f]{7,64}$/.test(tag) || image.startsWith("sha256:")) continue;
+    const p = tagPattern(tag);
+    seen.set(image, p ? { name: image, watch_repo: true, max_tags: 0, include_tags: [p] } : { name: image });
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}

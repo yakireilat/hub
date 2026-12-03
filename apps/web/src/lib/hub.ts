@@ -1,5 +1,5 @@
 import "server-only";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createMonitor, detectService, type Monitor } from "@hub/adapter-checks";
 import { createGoogleCalendar, type GoogleCalendar } from "@hub/adapter-google-calendar";
@@ -7,7 +7,7 @@ import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
-import { createDocker } from "@hub/adapter-docker";
+import { createDocker, diunWatchList, splitImage } from "@hub/adapter-docker";
 import { createAlerts, webhookSender } from "./alerts";
 import {
   createHub,
@@ -129,10 +129,8 @@ export function startScheduler() {
   if (s.timer) return;
   let ticks = 0;
   // Email through n8n when a service fails HUB_ALERT_AFTER checks in a row (default 3) and when it recovers.
-  const hook = process.env.HUB_NOTIFY_WEBHOOK;
-  const observe = hook
-    ? createAlerts(Number(process.env.HUB_ALERT_AFTER) || 3, webhookSender(hook, process.env.HUB_NOTIFY_TOKEN ?? ""))
-    : null;
+  const send = notifySender();
+  const observe = send ? createAlerts(Number(process.env.HUB_ALERT_AFTER) || 3, send) : null;
   const tick = async () => {
     try {
       if (s.monitor.services().length) {
@@ -142,8 +140,9 @@ export function startScheduler() {
           observe((await s.monitor.latest()).map((x) => ({ ...x, name: names.get(x.id) ?? x.id })), Date.now());
         }
       }
-      // Prune about once an hour.
+      // Prune, and refresh diun's watch list, about once an hour.
       if (ticks++ % Math.max(1, Math.round(3600 / INTERVAL_S)) === 0) {
+        await writeDiunList();
         s.db.prune(Date.now() - HISTORY_DAYS * 86_400_000);
         s.db.pruneAudit(Date.now() - s.config.api.audit_days * 86_400_000);
       }
@@ -497,4 +496,51 @@ export async function restartContainer(node: string, name: string): Promise<ActR
   } catch (e) {
     return { ok: false, message: `Couldn't restart ${name}: ${e instanceof Error ? e.message : String(e)}` };
   }
+}
+
+/** The n8n "hub-notify" webhook from .env (HUB_NOTIFY_WEBHOOK), or null when it isn't set. */
+function notifySender() {
+  const hook = process.env.HUB_NOTIFY_WEBHOOK;
+  return hook ? webhookSender(hook, process.env.HUB_NOTIFY_TOKEN ?? "") : null;
+}
+
+/** Which nodes run each image, from the last watch list written: diun's alerts name the image only. */
+let imageNodes = new Map<string, string[]>();
+
+/**
+ * $HUB_DATA_DIR/diun/images.yml: every image on every node with a Docker proxy, for diun (hub stack)
+ * to watch. JSON is YAML, so no YAML writer. Written only when it changes; a node that can't be reached
+ * keeps the file as it was, so its images aren't dropped from the watch for a blip.
+ */
+export async function writeDiunList() {
+  const { containers, errors } = await containersPayload();
+  if (errors.length || !containers.length) return;
+  const nodesOf = new Map<string, string[]>();
+  for (const c of containers) nodesOf.set(c.image, [...new Set([...(nodesOf.get(c.image) ?? []), c.node])]);
+  imageNodes = nodesOf;
+  const dir = path.join(process.env.HUB_DATA_DIR ?? "./data", "diun");
+  const file = path.join(dir, "images.yml");
+  const text = JSON.stringify(diunWatchList(containers), null, 2) + "\n";
+  if (existsSync(file) && readFileSync(file, "utf8") === text) return;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${file}.tmp`, text);
+  renameSync(`${file}.tmp`, file);
+}
+
+/** One diun webhook call (a new tag, or a new digest of an unversioned tag), sent on as an email. */
+export async function imageUpdate(body: { status?: unknown; image?: unknown; hub_link?: unknown }): Promise<ActResult> {
+  const image = typeof body.image === "string" ? body.image.replace(/^docker\.io\/(library\/)?/, "") : "";
+  if (!image || !/^[\w./:@-]{1,300}$/.test(image)) return { ok: false, message: "Send diun's webhook body: image is missing." };
+  const { repo, tag } = splitImage(image);
+  const nodes = [...imageNodes.entries()].filter(([i]) => splitImage(i).repo.replace(/^docker\.io\/(library\/)?/, "") === repo).flatMap(([, n]) => n);
+  const where = nodes.length ? [...new Set(nodes)].join(", ") : "a node";
+  const name = repo.split("/").pop();
+  const [title, line] =
+    body.status === "update"
+      ? [`${name}:${tag} was rebuilt`, `${image} has a new build; pull it on ${where}.`]
+      : [`${name} ${tag} is out`, `${image} is available; ${where} runs an older version.`];
+  const link = typeof body.hub_link === "string" && /^https:\/\//.test(body.hub_link) ? `\n${body.hub_link}` : "";
+  const send = notifySender();
+  if (send) await send(`Update: ${title}`, "info", `${line}${link}`);
+  return { ok: true, message: send ? "Sent." : "No HUB_NOTIFY_WEBHOOK; nothing sent." };
 }

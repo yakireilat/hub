@@ -49,6 +49,35 @@ services:
     networks:
       - docker
 
+  # Watches every image on core-01 and niflheim for new versions. hub-web writes the list (data/diun/images.yml,
+  # from both nodes' Docker proxies, hourly) and gets diun's alerts back, which it emails through n8n.
+  # Checks registries daily at 09:00; the first look at a new image stays quiet.
+  diun:
+    image: crazymax/diun:4.33.1
+    container_name: hub-diun
+    restart: unless-stopped
+    mem_limit: 64m
+    command: serve
+    environment:
+      TZ: Asia/Jerusalem
+      DIUN_DB_PATH: /data/diun.db
+      DIUN_WATCH_SCHEDULE: "0 9 * * *"
+      DIUN_WATCH_FIRSTCHECKNOTIF: "false"
+      DIUN_DEFAULTS_NOTIFYON: new,update
+      DIUN_PROVIDERS_FILE_FILENAME: /watch/images.yml
+      DIUN_NOTIF_WEBHOOK_ENDPOINT: http://hub-web:3000/api/v1/updates
+      DIUN_NOTIF_WEBHOOK_METHOD: POST
+      DIUN_NOTIF_WEBHOOK_TIMEOUT: 15s
+    volumes:
+      - ./data/diun:/watch:ro
+      # The diun database from before the hub stack ran it: what it has already seen stays seen.
+      - /mesh/data/diun:/data
+    networks:
+      mesh:
+        ipv4_address: 172.19.0.47
+    depends_on:
+      - hub-web
+
 networks:
   docker:
     internal: true

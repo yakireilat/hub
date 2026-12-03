@@ -113,6 +113,7 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/api/v1/containers", summary: "Docker containers on every node with a proxy (people only)", access: "person" },
   { method: "GET", path: "/api/v1/containers/{node}/{name}/logs", summary: "A container's last 300 log lines (people only)", access: "person" },
   { method: "POST", path: "/api/v1/containers/{node}/{name}/restart", summary: "Restart a container (people only)", access: "person" },
+  { method: "POST", path: "/api/v1/updates", summary: "diun's webhook: a new image version, sent on as an email (people only)", access: "person" },
   { method: "GET", path: "/api/v1/tokens", summary: "API tokens (people only)", access: "person" },
   { method: "POST", path: "/api/v1/tokens", summary: "Create a token; the secret is shown once (people only)", access: "person", body: { name: "Home Assistant", scopes: ["services:read"], expiresInDays: 90 } },
   { method: "DELETE", path: "/api/v1/tokens/{id}", summary: "Revoke a token (people only)", access: "person" },
