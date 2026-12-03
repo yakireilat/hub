@@ -19,7 +19,8 @@ permissions:
   packages: write
 
 concurrency:
-  group: deploy
+  # Renamed from "deploy" on 2026-12-03: a run whose runner vanished held that queue and could not be cancelled.
+  group: deploy-core-01
   cancel-in-progress: false
 
 env:
