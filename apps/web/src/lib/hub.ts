@@ -159,6 +159,8 @@ function nodes(s: State): string[] {
   return [...new Set(ids.length ? ids : ["core-01"])];
 }
 
+let incidentCache: { at: number; rows: ReturnType<HubDb["incidents"]> } = { at: 0, rows: [] };
+
 export async function servicesPayload(): Promise<ServicesPayload> {
   const s = state();
   const removed = s.db
@@ -169,8 +171,11 @@ export async function servicesPayload(): Promise<ServicesPayload> {
     const list = s.monitor.services();
     const byId = new Map(list.map((x) => [x.id, x]));
     // Two missed checks or more: a single failed check is a blip, not an incident.
-    const incidents = s.db
-      .incidents(Date.now() - 7 * 86_400_000, 2 * INTERVAL_S * 1000)
+    // The query scans a week of checks (~0.5 s); results only change once per check round.
+    if (Date.now() - incidentCache.at > INTERVAL_S * 1000) {
+      incidentCache = { at: Date.now(), rows: s.db.incidents(Date.now() - 7 * 86_400_000, 2 * INTERVAL_S * 1000) };
+    }
+    const incidents = incidentCache.rows
       .filter((i) => byId.has(i.id))
       .map((i) => ({ ...i, name: byId.get(i.id)!.name, node: byId.get(i.id)!.node }));
     return { services: await s.monitor.views(), incidents, nodes: nodes(s), removed, sample: false };
