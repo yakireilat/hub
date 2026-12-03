@@ -4,7 +4,7 @@ import { createAlerts } from "./alerts";
 describe("alerts", () => {
   it("alerts after N failed checks in a row, once, and again on recovery; blips stay quiet", () => {
     const sent: string[] = [];
-    const observe = createAlerts(3, async (title, level, message) => void sent.push(`${level}: ${title} — ${message}`));
+    const observe = createAlerts(3, async (title, level, message) => (sent.push(`${level}: ${title} — ${message}`), true));
     const M = 60_000;
     const seq = (statuses: string[]) =>
       statuses.forEach((st, i) => observe([{ id: "j", name: "Jellyfin", status: st as "up" }], i * M));

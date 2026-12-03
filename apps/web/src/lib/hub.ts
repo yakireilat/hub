@@ -9,6 +9,7 @@ import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
 import { createDocker, diunWatchList, splitImage, tagNewer } from "@hub/adapter-docker";
 import { createAlerts, webhookSender } from "./alerts";
+import { updatesEmail, type UpdateRow } from "./updates-email";
 import {
   createHub,
   mergeServices,
@@ -140,7 +141,7 @@ export function startScheduler() {
           observe((await s.monitor.latest()).map((x) => ({ ...x, name: names.get(x.id) ?? x.id })), Date.now());
         }
       }
-      // Prune, and refresh diun's watch list, about once an hour.
+      // Prune, refresh diun's watch list and maybe send the weekly updates email, about once an hour.
       if (ticks++ % Math.max(1, Math.round(3600 / INTERVAL_S)) === 0) {
         await writeDiunList();
         await updatesDigest();
@@ -529,7 +530,7 @@ export async function writeDiunList() {
 }
 
 const AVAILABLE = "updates.available";
-const SENT_DAY = "updates.sent_day";
+const SENT_WEEK = "updates.sent_week";
 const bare = (repo: string) => repo.replace(/^docker\.io\/(library\/)?/, "");
 
 /** Newest tag seen per repo, from diun: { "lscr.io/linuxserver/radarr": "7.0.4.11000-ls330" }. */
@@ -543,7 +544,7 @@ function available(): Record<string, string> {
 
 /**
  * One diun webhook call: a tag diun hasn't seen before. Kept only if it is newer than what a node runs (diun
- * also reports every older tag the first time it reads a repo); nothing is sent here, the daily digest does.
+ * also reports every older tag the first time it reads a repo); nothing is sent here, the weekly email does.
  */
 export function imageUpdate(body: { image?: unknown }): ActResult {
   const image = typeof body.image === "string" ? bare(body.image) : "";
@@ -553,31 +554,47 @@ export function imageUpdate(body: { image?: unknown }): ActResult {
   const all = available();
   if (!running.some((r) => tagNewer(tag, r)) || (all[repo] && !tagNewer(tag, all[repo]))) return { ok: true, message: "Not newer; kept quiet." };
   hubDb().setSetting(AVAILABLE, JSON.stringify({ ...all, [repo]: tag }));
-  return { ok: true, message: "Kept for the daily digest." };
+  return { ok: true, message: "Kept for the weekly email." };
 }
 
-/**
- * One email a day (after 08:00 UTC, so after diun's 09:00 check) listing every image that a node runs in an older
- * version than the newest seen. Nothing outstanding, no email. An image updated on its node drops off the list.
- */
-async function updatesDigest(now = new Date()) {
-  const day = now.toISOString().slice(0, 10);
-  if (now.getUTCHours() < 8 || hubDb().getSetting(SENT_DAY) === day || !imageNodes.size) return;
+/** Every image a node runs in an older version than the newest diun has seen, and the list pruned to those. */
+function behind() {
   const all = available();
-  const lines: string[] = [];
+  const rows: UpdateRow[] = [];
   const keep: Record<string, string> = {};
   for (const [image, nodes] of imageNodes) {
     const { repo, tag } = splitImage(image);
     const newest = all[bare(repo)];
     if (newest && tagNewer(newest, tag)) {
-      lines.push(`${nodes.join(", ")}: ${bare(repo).split("/").pop()} ${tag} → ${newest}`);
+      rows.push({ name: bare(repo).split("/").pop()!, image, nodes, current: tag, newest });
       keep[bare(repo)] = newest;
     }
   }
-  hubDb().setSetting(AVAILABLE, JSON.stringify(keep));
-  hubDb().setSetting(SENT_DAY, day);
-  const send = notifySender();
-  if (send && lines.length) {
-    await send(`Updates: ${lines.length} image${lines.length === 1 ? "" : "s"} behind`, "info", lines.sort().join("\n"));
+  return { rows, keep };
+}
+
+/**
+ * The weekly updates email, Sundays after 08:00 UTC (after diun's 09:00 check). Nothing behind, no email. An image
+ * updated on its node drops off the list. `test` sends now, whatever the day, and changes nothing.
+ */
+export async function updatesDigest({ now = new Date(), test = false } = {}): Promise<ActResult> {
+  const week = new Date(now.getTime() - now.getUTCDay() * 86_400_000).toISOString().slice(0, 10);
+  if (!test && (now.getUTCDay() !== 0 || now.getUTCHours() < 8 || hubDb().getSetting(SENT_WEEK) === week)) {
+    return { ok: true, message: "Not due." };
   }
+  if (!imageNodes.size) await writeDiunList();
+  const { rows, keep } = behind();
+  if (!test) {
+    hubDb().setSetting(AVAILABLE, JSON.stringify(keep));
+    hubDb().setSetting(SENT_WEEK, week);
+    if (!rows.length) return { ok: true, message: "Nothing behind; no email." };
+  }
+  const send = notifySender();
+  if (!send) return { ok: false, message: "HUB_NOTIFY_WEBHOOK isn't set, so there is nowhere to send it." };
+  const watched = diunWatchList([...imageNodes.keys()].map((image) => ({ image }))).length;
+  const note = test ? "Test send. The real one comes on Sundays, and only when something is behind." : undefined;
+  const e = updatesEmail(rows, watched, `${PUBLIC_URL}/containers`, note);
+  return (await send(e.title, "info", e.text, e.html))
+    ? { ok: true, message: `Sent: ${rows.length} behind of ${watched} watched.` }
+    : { ok: false, message: "n8n didn't take it; see hub-web's log." };
 }
