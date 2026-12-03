@@ -50,7 +50,7 @@ services:
       - docker
 
   # Watches every image on core-01 and niflheim for new versions. hub-web writes the list (data/diun/images.yml,
-  # from both nodes' Docker proxies, hourly) and gets diun's alerts back: one email a day lists every image behind.
+  # from both nodes' Docker proxies, hourly) and gets diun's alerts back: one email on Sundays lists every image behind.
   # Checks registries daily at 09:00; the first look at a new image stays quiet.
   diun:
     image: crazymax/diun:4.33.1

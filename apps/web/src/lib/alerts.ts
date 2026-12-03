@@ -1,7 +1,8 @@
 import type { Status } from "@hub/core";
 import { duration } from "./format";
 
-export type Send = (title: string, level: "error" | "info", message: string) => Promise<void>;
+/** html, when given, is the email's HTML body (n8n sends message as the plain-text one). Returns whether n8n took it. */
+export type Send = (title: string, level: "error" | "info", message: string, html?: string) => Promise<boolean>;
 
 /**
  * Turns check rounds into alerts: one when a service has failed `after` checks in a row, one when it answers
@@ -36,17 +37,19 @@ export function createAlerts(after: number, send: Send) {
 
 /** Posts to the n8n "hub-notify" webhook, the same one deploy.sh uses; n8n sends the email. */
 export function webhookSender(url: string, token: string): Send {
-  return async (title, level, message) => {
+  return async (title, level, message, html) => {
     try {
       const r = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json", "x-hub-token": token },
-        body: JSON.stringify({ title, level, message, source: "alerts" }),
+        body: JSON.stringify({ title, level, message, ...(html ? { html } : {}), source: "alerts" }),
         signal: AbortSignal.timeout(10_000),
       });
       if (!r.ok) console.error(`alert not sent: webhook answered HTTP ${r.status}`);
+      return r.ok;
     } catch (e) {
       console.error("alert not sent", e);
+      return false;
     }
   };
 }
