@@ -266,7 +266,7 @@ async function buildNodes(): Promise<NodesPayload> {
   const [presence, metrics, views] = await Promise.all([
     ts ? ts.presence().catch((e: unknown) => e as Error) : undefined,
     prom ? nodeMetrics(prom).catch((e: unknown) => e as Error) : undefined,
-    s.monitor.views(),
+    s.monitor.latest(),
   ]);
   if (presence instanceof Error) console.error("tailscale:", presence.message);
   if (metrics instanceof Error) console.error("prometheus:", metrics.message);
@@ -326,7 +326,7 @@ function sampleNodes(): NodesPayload {
 export async function publicStatusPayload() {
   const s = state();
   // monitor.views() is the live list: hub.yaml plus services added here, minus ones removed here.
-  return publicStatus(await s.monitor.views());
+  return publicStatus(await s.monitor.latest());
 }
 
 /** The Automations screen: n8n workflows with today's runs, or sample ones until n8n is connected. */
