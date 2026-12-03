@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const { openDb } = await import("./db");
+const { statusSince, summarizeUptime } = await import("@hub/core");
 
 const dir = mkdtempSync(path.join(tmpdir(), "hub-db-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -61,5 +62,29 @@ describe("hub.db", () => {
     );
     db.prune(1_500);
     expect(db.history(["a"], 0).get("a")).toHaveLength(1);
+  });
+});
+
+describe("hub.db summary", () => {
+  it("matches summarizeUptime and statusSince without loading the samples", () => {
+    const now = Date.UTC(2026, 11, 3, 13, 37, 12);
+    const week = now - 7 * 86_400_000;
+    let seed = 7;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    const cases: Record<string, ("up" | "slow" | "failed")[]> = { mixed: [], allUp: [], endsSlow: [] };
+    for (const [id, pick] of [["mixed", () => (rand() < 0.8 ? "up" : rand() < 0.5 ? "slow" : "failed")], ["allUp", () => "up"], ["endsSlow", () => (rand() < 0.9 ? "up" : "failed")]] as const) {
+      const db = openDb(":memory:");
+      // 8 days at one sample every 7 minutes, so some fall outside the 7-day window.
+      const samples = Array.from({ length: (8 * 1440) / 7 }, (_, i) => ({ at: now - 8 * 86_400_000 + i * 7 * 60_000, status: pick() as "up" | "slow" | "failed", ms: 10 }));
+      if (id === "endsSlow") samples.push({ at: now - 60_000, status: "slow", ms: 10 }, { at: now - 1000, status: "slow", ms: 10 });
+      db.record(samples.map((x) => ({ ...x, id })));
+      const kept = samples.filter((x) => x.at >= week);
+      const last = kept.at(-1)!.status;
+      for (const status of [last, last === "up" ? "failed" : "up"] as const) {
+        expect(db.summary(id, status, now)).toEqual({ history: summarizeUptime(kept, now), since: statusSince(kept, status) });
+      }
+      cases[id] = kept.map((x) => x.status);
+    }
+    expect(cases.allUp!.every((x) => x === "up")).toBe(true);
   });
 });

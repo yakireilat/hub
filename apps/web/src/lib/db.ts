@@ -3,7 +3,12 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { CheckStore } from "@hub/adapter-checks";
-import type { AuditEntry, CheckSample, ApiScope, StoredService, TokenView } from "@hub/core";
+import type { AuditEntry, CheckSample, ApiScope, StoredService, TokenView, UptimeBucket } from "@hub/core";
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
+const WORST = ["up", "slow", "failed"] as const;
 
 export type TokenRow = TokenView & { secretHash: string };
 
@@ -122,6 +127,46 @@ export function openDb(file = path.join(process.env.HUB_DATA_DIR ?? "./data", "h
         .all(since, ...ids) as { service_id: string; at: number; status: CheckSample["status"]; ms: number }[];
       for (const r of rows) out.get(r.service_id)?.push({ at: r.at, status: r.status, ms: r.ms });
       return out;
+    },
+    summary(id, status, now) {
+      // Same rules as summarizeUptime and statusSince in @hub/core (a test compares them), in SQL.
+      const end = Math.floor(now / HOUR) * HOUR + HOUR;
+      const start = end - 24 * HOUR;
+      const hourly = db
+        .prepare(
+          // CAST: a bound JS number arrives as REAL, which would make the division fractional.
+          `SELECT (at - CAST(? AS INTEGER)) / ${HOUR} AS b, count(*) AS c, sum(status = 'failed') AS f,
+             max(CASE status WHEN 'failed' THEN 2 WHEN 'slow' THEN 1 ELSE 0 END) AS w
+           FROM checks WHERE service_id = ? AND at >= ? AND at < ? GROUP BY b`,
+        )
+        .all(start, id, start, end) as { b: number; c: number; f: number; w: number }[];
+      const buckets: UptimeBucket[] = Array.from({ length: 24 }, (_, i) => ({ start: start + i * HOUR, status: null, checks: 0, failed: 0 }));
+      for (const r of hourly) buckets[r.b] = { start: start + r.b * HOUR, status: WORST[r.w]!, checks: r.c, failed: r.f };
+      const week = now - WEEK;
+      const day = now - DAY;
+      const w = db
+        .prepare(
+          `SELECT count(*) AS wc, sum(status != 'failed') AS wu, sum(at >= ?) AS dc,
+             sum(at >= ? AND status != 'failed') AS du, sum(at >= ? AND status = 'failed') AS df
+           FROM checks WHERE service_id = ? AND at >= ?`,
+        )
+        .get(day, day, day, id, week) as { wc: number; wu: number | null; dc: number | null; du: number | null; df: number | null };
+      const newest = db.prepare("SELECT status FROM checks WHERE service_id = ? AND at >= ? ORDER BY at DESC LIMIT 1").get(id, week) as { status: string } | undefined;
+      let since: { since: number; whole: boolean } | null = null;
+      if (newest?.status === status) {
+        const other = db.prepare("SELECT max(at) AS at FROM checks WHERE service_id = ? AND at >= ? AND status != ?").get(id, week, status) as { at: number | null };
+        const first = db.prepare("SELECT min(at) AS at FROM checks WHERE service_id = ? AND at >= ? AND at > ?").get(id, week, other.at ?? -1) as { at: number };
+        since = { since: first.at, whole: other.at === null };
+      }
+      return {
+        history: {
+          buckets,
+          uptime24h: w.dc ? (w.du ?? 0) / w.dc : null,
+          uptime7d: w.wc ? (w.wu ?? 0) / w.wc : null,
+          failures24h: w.df ?? 0,
+        },
+        since,
+      };
     },
     prune(before) {
       db.prepare("DELETE FROM checks WHERE at < ?").run(before);

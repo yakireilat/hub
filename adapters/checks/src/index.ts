@@ -9,6 +9,7 @@ import {
   type ServiceDef,
   type ServiceView,
   type Status,
+  type UptimeSummary,
 } from "@hub/core";
 
 export { detectService, KNOWN_APPS, toUrl } from "./detect";
@@ -74,6 +75,16 @@ export interface CheckStore {
   record(samples: (CheckSample & { id: string })[]): void;
   /** Samples since `since` (epoch ms), oldest first, per service id. */
   history(ids: string[], since: number): Map<string, CheckSample[]>;
+  /**
+   * The same answer as summarizeUptime and statusSince over the last 7 days, computed by the store, so
+   * a week of samples (~230k rows on core-01) never has to be loaded. Optional: without it, views() loads them.
+   */
+  summary?(id: string, status: CheckSample["status"], now: number): ServiceSummary;
+}
+
+export interface ServiceSummary {
+  history: UptimeSummary;
+  since: { since: number; whole: boolean } | null;
 }
 
 export function memoryCheckStore(): CheckStore {
@@ -97,6 +108,8 @@ export interface Monitor {
   runRound(only?: ManagedService[]): Promise<void>;
   /** Services with their latest check and uptime history, for the Services screen. */
   views(): Promise<ServiceView[]>;
+  /** Latest status only, without history: cheap, for counts (public status, node tiles). */
+  latest(): Promise<Pick<ServiceView, "id" | "node" | "status">[]>;
   /** The checks adapter Today and the palette read through. */
   adapter: Adapter;
   services(): ManagedService[];
@@ -159,18 +172,22 @@ export function createMonitor(opts: {
   return {
     runRound,
     services: opts.services,
+    async latest() {
+      await fresh();
+      return opts.services().map((svc) => ({ id: svc.id, node: svc.node, status: latest.get(svc.id)?.status ?? "idle" }));
+    },
     async views() {
       await fresh();
       const list = opts.services();
       const t = now();
-      const hist = store.history(
-        list.map((s) => s.id),
-        t - HISTORY_MS,
-      );
+      const summarize = (id: string, status: CheckSample["status"] | undefined): ServiceSummary => {
+        if (store.summary && status) return store.summary(id, status, t);
+        const samples = store.history([id], t - HISTORY_MS).get(id) ?? [];
+        return { history: summarizeUptime(samples, t), since: status ? statusSince(samples, status) : null };
+      };
       return list.map((svc) => {
         const r = latest.get(svc.id);
-        const samples = hist.get(svc.id) ?? [];
-        const run = r ? statusSince(samples, r.status) : null;
+        const { history, since: run } = summarize(svc.id, r?.status);
         return {
           ...svc,
           status: r?.status ?? "idle",
@@ -180,7 +197,7 @@ export function createMonitor(opts: {
           since: run?.since ?? null,
           // Only "at least" once history is nearly full; a new service's whole history is its real age.
           sinceAtLeast: !!run?.whole && t - run.since > HISTORY_MS - 86_400_000,
-          history: summarizeUptime(samples, t),
+          history,
         };
       });
     },
