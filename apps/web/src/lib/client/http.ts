@@ -47,6 +47,13 @@ export const httpClient: HubClient = {
   updateService: (id, input) => json<SaveResult>(`/services/${enc(id)}`, send("PATCH", input)),
   removeService: (id) => json<ActResult>(`/services/${enc(id)}`, send("DELETE")),
   restoreService: (id) => json<ActResult>(`/services/${enc(id)}/restore`, post({})),
+  containers: () => json("/containers"),
+  containerLogs: async (node, name) => {
+    const res = await fetch(`${base}/api/v1/containers/${enc(node)}/${enc(name)}/logs`, { cache: "no-store" });
+    if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `logs answered ${res.status}`);
+    return res.text();
+  },
+  restartContainer: (node, name) => json<ActResult>(`/containers/${enc(node)}/${enc(name)}/restart`, post({})),
   tokens: () => json("/tokens"),
   createToken: (input) => json("/tokens", post(input)),
   revokeToken: (id) => json<ActResult>(`/tokens/${enc(id)}`, send("DELETE")),

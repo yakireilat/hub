@@ -7,6 +7,7 @@ import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
+import { createDocker } from "@hub/adapter-docker";
 import { createAlerts, webhookSender } from "./alerts";
 import {
   createHub,
@@ -19,6 +20,7 @@ import {
   serviceSlug,
   uniqueServiceId,
   type ActResult,
+  type ContainersPayload,
   applySnoozes,
   buildInbox,
   type InboxPayload,
@@ -463,3 +465,36 @@ export async function createCalendarEvent(input: NewEventInput): Promise<ActResu
   return calendar.createEvent(input);
 }
 
+
+/** Nodes with a Docker proxy in hub.yaml. */
+function dockerFor(node: string) {
+  const n = state().config.nodes.find((x) => x.id === node && x.docker);
+  return n?.docker ? createDocker(n.docker, n.id) : null;
+}
+
+export async function containersPayload(): Promise<ContainersPayload> {
+  const nodes = state().config.nodes.filter((n) => n.docker);
+  const results = await Promise.allSettled(nodes.map((n) => createDocker(n.docker!, n.id).list()));
+  const out: ContainersPayload = { containers: [], errors: [] };
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") out.containers.push(...r.value);
+    else out.errors.push({ node: nodes[i]!.id, message: r.reason instanceof Error ? r.reason.message : String(r.reason) });
+  });
+  return out;
+}
+
+export async function containerLogs(node: string, name: string): Promise<string | null> {
+  const d = dockerFor(node);
+  return d ? d.logs(name) : null;
+}
+
+export async function restartContainer(node: string, name: string): Promise<ActResult> {
+  const d = dockerFor(node);
+  if (!d) return { ok: false, message: `No Docker proxy for ${node} in hub.yaml.` };
+  try {
+    await d.restart(name);
+    return { ok: true, message: `Restarted ${name}.` };
+  } catch (e) {
+    return { ok: false, message: `Couldn't restart ${name}: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}

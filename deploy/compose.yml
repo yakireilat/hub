@@ -20,6 +20,7 @@ services:
     networks:
       mesh:
         ipv4_address: 172.19.0.50
+      docker:
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s
@@ -27,7 +28,30 @@ services:
       retries: 3
       start_period: 20s
 
+  # Lets hub-web list containers, read their logs and restart them, nothing more: creating containers,
+  # exec and every other write are refused. Only hub-web can reach it, on the private docker network.
+  docker-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: hub-docker-proxy
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 64m
+    tmpfs:
+      - /run
+    environment:
+      CONTAINERS: 1
+      ALLOW_LOGS: 1
+      ALLOW_RESTARTS: 1
+      POST: 0
+      EXEC: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker
+
 networks:
+  docker:
+    internal: true
   # Shared with nginx, so it can proxy hub.mesh.net to hub-web:3000.
   # Fixed IPs: services there pin low addresses, and a dynamic one can take them on a docker restart.
   mesh:

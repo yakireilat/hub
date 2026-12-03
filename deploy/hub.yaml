@@ -4,8 +4,8 @@
 
 nodes:
   # node-exporter runs in Docker, so it reports the container's hostname; match it by scrape target.
-  - { id: core-01, instance: "172.19.0.30:9100" }
-  - id: niflheim
+  - { id: core-01, instance: "172.19.0.30:9100", docker: "http://docker-proxy:2375" }
+  - { id: niflheim, docker: "http://100.100.101.100:2375" }
   - id: bifrost
 
 # node-exporter metrics for the node tiles (CPU, RAM, disk, temperature). Nodes match by hostname;

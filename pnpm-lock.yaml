@@ -36,6 +36,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
 
+  adapters/docker:
+    dependencies:
+      '@hub/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   adapters/google-calendar:
     dependencies:
       '@hub/core':
@@ -71,6 +77,9 @@ importers:
       '@hub/adapter-checks':
         specifier: workspace:*
         version: link:../../adapters/checks
+      '@hub/adapter-docker':
+        specifier: workspace:*
+        version: link:../../adapters/docker
       '@hub/adapter-google-calendar':
         specifier: workspace:*
         version: link:../../adapters/google-calendar
