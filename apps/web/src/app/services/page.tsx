@@ -1,6 +1,7 @@
 "use client";
 
 import { STATUSES, statusShape, statusWord, type Item as ItemModel, type NodesPayload, type ServicesPayload, type ServiceView } from "@hub/core";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Item, statusText } from "@/components/item/Item";
@@ -145,11 +146,14 @@ function Services() {
           )}
         </p>
         </div>
+        <Link href="/containers" className="ml-auto inline-flex min-h-11 items-center rounded-full bg-raised px-4 font-medium text-accent hover:bg-divider">
+          Containers
+        </Link>
         {!data.sample && !editing && (
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="ml-auto min-h-11 rounded-full bg-raised px-4 font-medium text-accent hover:bg-divider"
+            className="min-h-11 rounded-full bg-raised px-4 font-medium text-accent hover:bg-divider"
           >
             Edit services
           </button>

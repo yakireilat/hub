@@ -52,3 +52,20 @@ export function pick<T>(byName: Map<string, T>, id: string, alias?: string): T |
 }
 
 export const nodeKey = norm;
+
+/** A Docker container on a node, from that node's socket proxy. */
+export interface ContainerView {
+  node: string;
+  name: string;
+  image: string;
+  /** up = running (and healthy, if it has a health check); failed = unhealthy, exited or dead. */
+  status: "up" | "slow" | "failed" | "idle";
+  /** Docker's own words, e.g. "Up 2 days (healthy)", "Exited (1) 3 hours ago". */
+  detail: string;
+}
+
+export interface ContainersPayload {
+  containers: ContainerView[];
+  /** Nodes whose proxy didn't answer, with why. */
+  errors: { node: string; message: string }[];
+}

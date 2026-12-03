@@ -42,3 +42,4 @@
 - Theme choice is kept in a cookie as well as localStorage, so it survives reloads where site storage is blocked.
 - New mark: a triangular mesh of six nodes on a graphite tile, the hub in blue.
 - Incidents on the Services screen: every outage of 2 min or more in the last 7 days (who, when, how long), read from the check history. Alerts: an email through the n8n hub-notify webhook when a service fails 3 checks in a row (HUB_ALERT_AFTER) and when it comes back.
+- Containers screen (g d): every container on nodes with a Docker proxy, problems first, with a live log viewer (filter, pause, errors tinted) and Restart behind a confirm. Each node runs linuxserver/socket-proxy allowing only list, logs and restart; core-01's sits in the hub's compose on a private network, niflheim's listens on its tailnet address. People only: API tokens can't use these endpoints.

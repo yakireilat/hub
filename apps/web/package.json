@@ -16,6 +16,7 @@
     "@hub/adapter-google-calendar": "workspace:*",
     "@hub/adapter-mock": "workspace:*",
     "@hub/adapter-n8n": "workspace:*",
+    "@hub/adapter-docker": "workspace:*",
     "@hub/adapter-prometheus": "workspace:*",
     "@hub/adapter-tailscale": "workspace:*",
     "@hub/core": "workspace:*",

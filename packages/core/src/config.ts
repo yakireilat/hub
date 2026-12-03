@@ -9,6 +9,8 @@ const node = z.object({
   tailscale: z.string().optional(),
   /** Prometheus `instance` label of its node-exporter, when its hostname differs from `id`. */
   instance: z.string().optional(),
+  /** A Docker socket proxy (list, logs, restart only), for the Containers list. */
+  docker: z.string().url().optional(),
 });
 
 const space = z.object({

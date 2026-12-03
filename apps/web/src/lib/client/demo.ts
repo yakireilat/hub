@@ -184,6 +184,31 @@ export function createDemoClient(): HubClient {
       services = [...services, s];
       return { ok: true, message: `Restored ${s.name}` };
     },
+    async containers() {
+      const c = (node: string, name: string, image: string, status: "up" | "failed" | "slow", detail: string) => ({ node, name, image, status, detail });
+      return {
+        containers: [
+          c("core-01", "gitea", "gitea/gitea:1.24", "up", "Up 6 days (healthy)"),
+          c("core-01", "hub-web", "ghcr.io/example/hub-web:latest", "up", "Up 2 hours (healthy)"),
+          c("core-01", "n8n", "n8nio/n8n:latest", "up", "Up 6 days"),
+          c("niflheim", "jellyfin", "jellyfin/jellyfin:latest", "slow", "Up 3 seconds (health: starting)"),
+          c("niflheim", "sonarr", "lscr.io/linuxserver/sonarr:latest", "up", "Up 2 days"),
+          c("niflheim", "unpackerr", "golift/unpackerr:latest", "failed", "Exited (1) 3 hours ago"),
+        ],
+        errors: [],
+      };
+    },
+    async containerLogs(_node, name) {
+      const t = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+      return `${t(9)} ${name} starting
+${t(8)} listening on :8080
+${t(2)} GET /health 200 3ms
+${t(1)} GET /health 200 2ms
+`;
+    },
+    async restartContainer(_node, name) {
+      return { ok: true, message: `Restarted ${name} (sample)` };
+    },
     async tokens() {
       return { tokens: tokens.map((t) => ({ ...t })), audit: [...audit], apiUrl: "https://hub-api.example.net" };
     },
