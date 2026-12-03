@@ -124,6 +124,8 @@ export default function TodayPage() {
           </Link>
         </section>
 
+        {/* Hidden until a vault adapter brings real notes. */}
+        {today.notes.length > 0 && (
         <section aria-labelledby="notes" className="flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-4">
           <h2 id="notes" className="label-caps">
             Recent notes
@@ -135,6 +137,7 @@ export default function TodayPage() {
             </a>
           ))}
         </section>
+        )}
       </div>
     </div>
   );

@@ -51,6 +51,7 @@ export interface HubDb extends CheckStore {
   /** Newest first. */
   auditLog(limit: number): (AuditEntry)[];
   pruneAudit(before: number): void;
+  close(): void;
 }
 
 const tokenOf = (r: Record<string, unknown>): TokenRow => ({
@@ -186,6 +187,9 @@ export function openDb(file = path.join(process.env.HUB_DATA_DIR ?? "./data", "h
     },
     pruneAudit(before) {
       db.prepare("DELETE FROM api_audit WHERE at < ?").run(before);
+    },
+    close() {
+      db.close();
     },
   };
 }

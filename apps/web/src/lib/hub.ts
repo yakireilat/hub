@@ -69,7 +69,9 @@ function state(): State {
   const db = openDb();
   const services = (): ManagedService[] => mergeServices(config.services, db.services());
   const monitor = createMonitor({ services, store: db, probe });
-  const mocks = createMockAdapters();
+  // Samples stand in for calendar, n8n and checks until they are configured; the vault has no real
+  // adapter yet, so its sample notes stay out of the real hub (Today, the palette and the TV).
+  const mocks = createMockAdapters().filter((m) => m.id !== "vault");
   const mockChecks = mocks.find((m) => m.id === "checks")!;
   // Real checks replace the sample ones as soon as there is one real service, from hub.yaml or the UI.
   const checks: Adapter = {

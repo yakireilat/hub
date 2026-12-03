@@ -8,9 +8,15 @@ new=$1
 prev=$(cat .image 2>/dev/null || true)
 
 mkdir -p data backups
-# ponytail: tar of live SQLite files; switch to `sqlite3 .backup` once the worker writes often.
+# A consistent copy of hub.db taken by the running hub-web (VACUUM INTO), because the live file and its
+# WAL can be mid-write. The raw files go in too; restore from hub-snapshot.db when they disagree.
+rm -f data/hub-snapshot.db
+docker exec -e SNAP=/data/hub-snapshot.db hub-web node -e \
+  'new (require("node:sqlite").DatabaseSync)("/data/hub.db").prepare("VACUUM INTO ?").run(process.env.SNAP)' 2>/dev/null \
+  || echo "backup: no snapshot (hub-web not running); raw files only" >&2
 # ntfy/ is the retired ntfy's data, kept for a rollback; back it up while it is still there.
 tar -czf "backups/data-$(date +%Y%m%d-%H%M%S).tgz" data $([ -d ntfy ] && echo ntfy)
+rm -f data/hub-snapshot.db
 ls -1t backups/*.tgz | tail -n +11 | xargs -r rm --
 
 # --remove-orphans: containers this stack no longer defines (the old ntfy) are removed, nothing else.

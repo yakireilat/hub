@@ -22,7 +22,8 @@ describe("API guard", () => {
     expect(token).toMatch(/^hub_[a-f0-9]{12}_[A-Za-z0-9_-]{32}$/);
     const listed = tokensPayload().tokens;
     expect(listed).toHaveLength(1);
-    expect(JSON.stringify(listed)).not.toContain(token.split("_")[2]);
+    // The secret is base64url and may itself contain "_": take everything after hub_<12-char id>_.
+    expect(JSON.stringify(listed)).not.toContain(token.slice("hub_".length + 13));
   });
 
   it("lets a person through without a token, as today", async () => {
