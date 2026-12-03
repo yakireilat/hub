@@ -25,6 +25,7 @@ services:
   - { name: code-server, url: https://code.mesh.net, health: http://code-server:8080/healthz }
   - { name: Woodpecker CI, url: https://ci.mesh.net, health: http://woodpecker-server:8000/healthz }
   - { name: Mesh dashboard, url: https://mesh.net, health: http://mesh-dashboard:3000/ }
+  - { name: Finance, url: https://finance.mesh.net, health: http://finance:8080/api/health }
   # Not web apps: tcp:// checks that the port accepts a connection, ping:// sends one ICMP echo.
   - { name: Redis, url: "tcp://redis:6379" }
   - { name: Unbound, url: "tcp://unbound:53" }
@@ -37,6 +38,7 @@ services:
   - { name: qBittorrent, node: niflheim, url: https://torrent.mesh.net, health: http://100.100.101.100:8082/ }
   - { name: Bazarr, node: niflheim, url: https://bazarr.mesh.net, health: http://100.100.101.100:6767/ }
   - { name: Dozzle, node: niflheim, url: https://dozzle.mesh.net, health: http://100.100.101.100:8085/ }
+  - { name: Jellystat, node: niflheim, url: https://stats.mesh.net, health: http://100.100.101.100:3000/auth/isConfigured }
   - { name: FlareSolverr, node: niflheim, url: "http://100.100.101.100:8191", health: "http://100.100.101.100:8191/health" }
   # bifrost
   - { name: Luma, node: bifrost, url: https://luma.mesh.net, health: http://100.100.101.10:8000/ }
