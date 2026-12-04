@@ -16,5 +16,6 @@ describe("updates email", () => {
     expect(e.html).toContain("&#60;n8n&#62;");
     expect(e.html.indexOf("core-01")).toBeLessThan(e.html.indexOf("niflheim"));
     expect(updatesEmail([], 32, "https://hub.mesh.net/containers").text).toContain("All 32 watched images");
+    expect(updatesEmail([], 32, "https://hub.mesh.net/containers", undefined, ["quay.io/x:1.0"]).html).toContain("Couldn't check: quay.io/x:1.0");
   });
 });

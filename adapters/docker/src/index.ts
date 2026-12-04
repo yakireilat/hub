@@ -87,35 +87,76 @@ export function tagPattern(tag: string): string | null {
   return `^${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+/g, "\\d+")}$`;
 }
 
-/** Is tag a a newer version than b? Compares their runs of digits as numbers: "7.0.10-ls2" > "7.0.9-ls30". */
+/**
+ * Is tag a a newer version than b? Compares their runs of digits as numbers: "7.0.10-ls2" > "7.0.9-ls30". A
+ * linuxserver build number (-ls123) is left out: it restarts at times, and a rebuild of the same version isn't an update.
+ */
 export function tagNewer(a: string, b: string): boolean {
-  const x = (a.match(/\d+/g) ?? []).map(Number);
-  const y = (b.match(/\d+/g) ?? []).map(Number);
+  const nums = (t: string) => (t.replace(/-ls\d+$/, "").match(/\d+/g) ?? []).map(Number);
+  const x = nums(a);
+  const y = nums(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
     if ((x[i] ?? -1) !== (y[i] ?? -1)) return (x[i] ?? -1) > (y[i] ?? -1);
   }
   return false;
 }
 
-export interface DiunImage {
-  name: string;
-  watch_repo?: boolean;
-  max_tags?: number;
-  include_tags?: string[];
+/**
+ * Every pinned image the nodes run, once each, with the nodes that run it. Unversioned tags (latest: here,
+ * images built on the node) and commit-hash tags (hub-web) are left out: there is no newer version to look for.
+ */
+export function pinnedImages(containers: Pick<ContainerView, "image" | "node">[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const { image, node } of containers) {
+    const { tag } = splitImage(image);
+    if (!tagPattern(tag) || /^[0-9a-f]{7,64}$/.test(tag) || image.startsWith("sha256:")) continue;
+    out.set(image, [...new Set([...(out.get(image) ?? []), node])]);
+  }
+  return out;
+}
+
+/** "nginx:1.31" → registry-1.docker.io and library/nginx; "lscr.io/linuxserver/radarr" → lscr.io and linuxserver/radarr. */
+export function registryOf(repo: string): { host: string; path: string } {
+  const [first, ...rest] = repo.split("/");
+  if (rest.length && (first!.includes(".") || first!.includes(":") || first === "localhost")) return { host: first!, path: rest.join("/") };
+  return { host: "registry-1.docker.io", path: rest.length ? repo : `library/${repo}` };
 }
 
 /**
- * diun's file-provider list for every pinned image the nodes run, once per image: each watches its repo for
- * tags of the same shape (all of them compared: several don't sort as semver). Unversioned tags (latest:
- * here, images built on the node) and commit-hash tags (hub-web) are left out.
+ * The newest tag shaped like `tag` in the image's registry, or null when none is newer. One tag-list request per
+ * page (the Registry v2 API, anonymous token on demand), no request per tag.
  */
-export function diunWatchList(containers: Pick<ContainerView, "image">[]): DiunImage[] {
-  const seen = new Map<string, DiunImage>();
-  for (const { image } of containers) {
-    const { tag } = splitImage(image);
-    const p = tagPattern(tag);
-    if (!p || seen.has(image) || /^[0-9a-f]{7,64}$/.test(tag) || image.startsWith("sha256:")) continue;
-    seen.set(image, { name: image, watch_repo: true, max_tags: 0, include_tags: [p] });
+export async function newestTag(image: string, fetchFn: typeof fetch = fetch): Promise<string | null> {
+  const { repo, tag } = splitImage(image);
+  const pattern = tagPattern(tag);
+  if (!pattern) return null;
+  const { host, path } = registryOf(repo);
+  let token = "";
+  const get = async (url: string): Promise<Response> => {
+    const r = await fetchFn(url, { headers: token ? { authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(20_000) });
+    const challenge = r.headers.get("www-authenticate");
+    if (r.status !== 401 || token || !challenge) return r;
+    // Bearer realm="https://auth.docker.io/token",service="registry.docker.io",scope="repository:library/nginx:pull"
+    const p = Object.fromEntries([...challenge.matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1]!, m[2]!]));
+    if (!p.realm) return r;
+    const q = new URLSearchParams({ ...(p.service ? { service: p.service } : {}), scope: p.scope ?? `repository:${path}:pull` });
+    const t = await fetchFn(`${p.realm}?${q}`, { signal: AbortSignal.timeout(20_000) });
+    if (!t.ok) throw new Error(`${host} gave no token (HTTP ${t.status})`);
+    const body = (await t.json()) as { token?: string; access_token?: string };
+    token = body.token ?? body.access_token ?? "";
+    return get(url);
+  };
+
+  const re = new RegExp(pattern);
+  let best: string | null = null;
+  let url: string | null = `https://${host}/v2/${path}/tags/list?n=1000`;
+  for (let page = 0; url && page < 50; page++) {
+    const r = await get(url);
+    if (!r.ok) throw new Error(`${host} answered HTTP ${r.status} for ${path}`);
+    const { tags } = (await r.json()) as { tags?: string[] | null };
+    for (const t of tags ?? []) if (re.test(t) && tagNewer(t, best ?? tag)) best = t;
+    const next = /<([^>]+)>;\s*rel="next"/.exec(r.headers.get("link") ?? "")?.[1];
+    url = next ? new URL(next, `https://${host}`).toString() : null;
   }
-  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return best;
 }

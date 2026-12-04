@@ -14,9 +14,10 @@ const MONO = "'SF Mono',SFMono-Regular,Menlo,Consolas,monospace";
 
 /**
  * The weekly updates email: a plain-text body and an HTML one. Email clients ignore <style>, so every style is
- * inline and the layout is tables. Rows are grouped by node; `note` is a line above them (a test send says so).
+ * inline and the layout is tables. Rows are grouped by node; `note` is a line above them (a test send says so);
+ * `unchecked` names images whose registry didn't answer.
  */
-export function updatesEmail(rows: UpdateRow[], watched: number, link: string, note?: string) {
+export function updatesEmail(rows: UpdateRow[], watched: number, link: string, note?: string, unchecked: string[] = []) {
   const title = rows.length ? `${rows.length} image${rows.length === 1 ? "" : "s"} can be updated` : "Every image is up to date";
   const byNode = new Map<string, UpdateRow[]>();
   for (const r of [...rows].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -29,6 +30,7 @@ export function updatesEmail(rows: UpdateRow[], watched: number, link: string, n
     note ?? "",
     rows.length ? `${title}, of ${watched} watched.` : `All ${watched} watched images run their newest version.`,
     ...groups.flatMap(([node, rs]) => ["", node, ...rs.map((r) => `  ${r.name}  ${r.current} → ${r.newest}`)]),
+    ...(unchecked.length ? ["", `Couldn't check: ${unchecked.join(", ")}`] : []),
     "",
     link,
   ]
@@ -66,9 +68,14 @@ export function updatesEmail(rows: UpdateRow[], watched: number, link: string, n
         <div style="font-size:13px;font-weight:600;color:#0071e3;">Hub &middot; Weekly updates</div>
         <div style="font-size:26px;line-height:1.2;font-weight:700;color:#1d1d1f;padding-top:6px;">${esc(title)}</div>
         <div style="font-size:15px;color:#6e6e73;padding-top:8px;">${
-          rows.length ? `Newer versions are out for these, across the ${watched} images diun watches.` : `All ${watched} images diun watches run their newest version.`
+          rows.length ? `Newer versions are out for these, across the ${watched} pinned images on your nodes.` : `All ${watched} pinned images on your nodes run their newest version.`
         }</div>${note ? `\n        <div style="margin-top:16px;padding:10px 14px;border-radius:10px;background:#fff4e5;color:#8a5300;font-size:13px;">${esc(note)}</div>` : ""}
-      </td></tr>${groups.map(section).join("")}
+      </td></tr>${groups.map(section).join("")}${
+        unchecked.length
+          ? `
+      <tr><td style="padding:20px 32px 0;font-size:13px;color:#86868b;">Couldn't check: ${unchecked.map(esc).join(", ")}</td></tr>`
+          : ""
+      }
       <tr><td style="padding:28px 32px 32px;">
         <a href="${esc(link)}" style="display:inline-block;background:#0071e3;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:11px 22px;border-radius:980px;">Open Containers</a>
       </td></tr>

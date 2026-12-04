@@ -1,5 +1,5 @@
 import "server-only";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createMonitor, detectService, type Monitor } from "@hub/adapter-checks";
 import { createGoogleCalendar, type GoogleCalendar } from "@hub/adapter-google-calendar";
@@ -7,7 +7,7 @@ import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
-import { createDocker, diunWatchList, splitImage, tagNewer } from "@hub/adapter-docker";
+import { createDocker, newestTag, pinnedImages, splitImage } from "@hub/adapter-docker";
 import { createAlerts, webhookSender } from "./alerts";
 import { updatesEmail, type UpdateRow } from "./updates-email";
 import {
@@ -141,10 +141,10 @@ export function startScheduler() {
           observe((await s.monitor.latest()).map((x) => ({ ...x, name: names.get(x.id) ?? x.id })), Date.now());
         }
       }
-      // Prune, refresh diun's watch list and maybe send the weekly updates email, about once an hour.
+      // Prune, and maybe send the weekly updates email, about once an hour.
       if (ticks++ % Math.max(1, Math.round(3600 / INTERVAL_S)) === 0) {
-        await writeDiunList();
-        await updatesDigest();
+        // Not awaited: checking every registry takes a minute or so, and the service checks shouldn't wait.
+        void updatesDigest().catch((e) => console.error("updates email failed", e));
         s.db.prune(Date.now() - HISTORY_DAYS * 86_400_000);
         s.db.pruneAudit(Date.now() - s.config.api.audit_days * 86_400_000);
       }
@@ -506,95 +506,48 @@ function notifySender() {
   return hook ? webhookSender(hook, process.env.HUB_NOTIFY_TOKEN ?? "") : null;
 }
 
-/** Which nodes run each image, from the last watch list written: diun's alerts name the image only. */
-let imageNodes = new Map<string, string[]>();
-
-/**
- * $HUB_DATA_DIR/diun/images.yml: every image on every node with a Docker proxy, for diun (hub stack)
- * to watch. JSON is YAML, so no YAML writer. Written only when it changes; a node that can't be reached
- * keeps the file as it was, so its images aren't dropped from the watch for a blip.
- */
-export async function writeDiunList() {
-  const { containers, errors } = await containersPayload();
-  if (errors.length || !containers.length) return;
-  const nodesOf = new Map<string, string[]>();
-  for (const c of containers) nodesOf.set(c.image, [...new Set([...(nodesOf.get(c.image) ?? []), c.node])]);
-  imageNodes = nodesOf;
-  const dir = path.join(process.env.HUB_DATA_DIR ?? "./data", "diun");
-  const file = path.join(dir, "images.yml");
-  const text = JSON.stringify(diunWatchList(containers), null, 2) + "\n";
-  if (existsSync(file) && readFileSync(file, "utf8") === text) return;
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(`${file}.tmp`, text);
-  renameSync(`${file}.tmp`, file);
-}
-
-const AVAILABLE = "updates.available";
 const SENT_WEEK = "updates.sent_week";
-const bare = (repo: string) => repo.replace(/^docker\.io\/(library\/)?/, "");
-
-/** Newest tag seen per repo, from diun: { "lscr.io/linuxserver/radarr": "7.0.4.11000-ls330" }. */
-function available(): Record<string, string> {
-  try {
-    return JSON.parse(hubDb().getSetting(AVAILABLE) ?? "{}") as Record<string, string>;
-  } catch {
-    return {};
-  }
-}
 
 /**
- * One diun webhook call: a tag diun hasn't seen before. Kept only if it is newer than what a node runs (diun
- * also reports every older tag the first time it reads a repo); nothing is sent here, the weekly email does.
+ * Every pinned image on every node with a Docker proxy, checked against its registry: one tag-list request per
+ * image (a few pages for big repos), one image at a time. An image whose registry doesn't answer is named, not dropped.
  */
-export function imageUpdate(body: { image?: unknown }): ActResult {
-  const image = typeof body.image === "string" ? bare(body.image) : "";
-  if (!image || !/^[\w./:@-]{1,300}$/.test(image)) return { ok: false, message: "Send diun's webhook body: image is missing." };
-  const { repo, tag } = splitImage(image);
-  const running = [...imageNodes.keys()].filter((i) => bare(splitImage(i).repo) === repo).map((i) => splitImage(i).tag);
-  const all = available();
-  if (!running.some((r) => tagNewer(tag, r)) || (all[repo] && !tagNewer(tag, all[repo]))) return { ok: true, message: "Not newer; kept quiet." };
-  hubDb().setSetting(AVAILABLE, JSON.stringify({ ...all, [repo]: tag }));
-  return { ok: true, message: "Kept for the weekly email." };
-}
-
-/** Every image a node runs in an older version than the newest diun has seen, and the list pruned to those. */
-function behind() {
-  const all = available();
+async function imagesBehind(): Promise<{ rows: UpdateRow[]; watched: number; unchecked: string[] }> {
+  const { containers, errors } = await containersPayload();
+  const images = pinnedImages(containers);
   const rows: UpdateRow[] = [];
-  const keep: Record<string, string> = {};
-  for (const [image, nodes] of imageNodes) {
-    const { repo, tag } = splitImage(image);
-    const newest = all[bare(repo)];
-    if (newest && tagNewer(newest, tag)) {
-      rows.push({ name: bare(repo).split("/").pop()!, image, nodes, current: tag, newest });
-      keep[bare(repo)] = newest;
+  const unchecked = errors.map((e) => `${e.node} (no Docker proxy answer)`);
+  for (const [image, nodes] of images) {
+    try {
+      const newest = await newestTag(image);
+      const { repo, tag } = splitImage(image);
+      if (newest) rows.push({ name: repo.split("/").pop()!, image, nodes, current: tag, newest });
+    } catch (e) {
+      console.error(`update check for ${image} failed`, e);
+      unchecked.push(image);
     }
   }
-  return { rows, keep };
+  return { rows, watched: images.size, unchecked };
 }
 
 /**
- * The weekly updates email, Sundays after 08:00 UTC (after diun's 09:00 check). Nothing behind, no email. An image
- * updated on its node drops off the list. `test` sends now, whatever the day, and changes nothing.
+ * The weekly updates email, Sundays after 08:00 UTC: every pinned image a node runs behind its registry's newest
+ * version of the same shape. Nothing behind, no email. `test` sends now, whatever the day, and changes nothing.
  */
 export async function updatesDigest({ now = new Date(), test = false } = {}): Promise<ActResult> {
   const week = new Date(now.getTime() - now.getUTCDay() * 86_400_000).toISOString().slice(0, 10);
   if (!test && (now.getUTCDay() !== 0 || now.getUTCHours() < 8 || hubDb().getSetting(SENT_WEEK) === week)) {
     return { ok: true, message: "Not due." };
   }
-  if (!imageNodes.size) await writeDiunList();
-  const { rows, keep } = behind();
-  if (!test) {
-    hubDb().setSetting(AVAILABLE, JSON.stringify(keep));
-    hubDb().setSetting(SENT_WEEK, week);
-    if (!rows.length) return { ok: true, message: "Nothing behind; no email." };
-  }
+  // Marked before the checks, so a slow or failing round can't run twice in one week.
+  if (!test) hubDb().setSetting(SENT_WEEK, week);
+  const { rows, watched, unchecked } = await imagesBehind();
+  if (!test && !rows.length && !unchecked.length) return { ok: true, message: "Nothing behind; no email." };
   const send = notifySender();
   if (!send) return { ok: false, message: "HUB_NOTIFY_WEBHOOK isn't set, so there is nowhere to send it." };
-  const watched = diunWatchList([...imageNodes.keys()].map((image) => ({ image }))).length;
   const note = test ? "Test send. The real one comes on Sundays, and only when something is behind." : undefined;
-  const e = updatesEmail(rows, watched, `${PUBLIC_URL}/containers`, note);
+  const e = updatesEmail(rows, watched, `${PUBLIC_URL}/containers`, note, unchecked);
   return (await send(e.title, "info", e.text, e.html))
-    ? { ok: true, message: `Sent: ${rows.length} behind of ${watched} watched.` }
+    ? { ok: true, message: `Sent: ${rows.length} behind of ${watched} watched${unchecked.length ? `, ${unchecked.length} not checked` : ""}.` }
     : { ok: false, message: "n8n didn't take it; see hub-web's log." };
 }
