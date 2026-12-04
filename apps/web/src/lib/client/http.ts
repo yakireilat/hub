@@ -54,6 +54,10 @@ export const httpClient: HubClient = {
     return res.text();
   },
   restartContainer: (node, name) => json<ActResult>(`/containers/${enc(node)}/${enc(name)}/restart`, post({})),
+  updates: () => json("/updates"),
+  checkUpdates: () => json("/updates/check", post({})),
+  setUpdatePrefs: (repo, prefs) => json<ActResult>("/updates/prefs", send("PATCH", { repo, ...prefs })),
+  sendUpdatesTest: () => json<ActResult>("/updates/digest", post({})),
   tokens: () => json("/tokens"),
   createToken: (input) => json("/tokens", post(input)),
   revokeToken: (id) => json<ActResult>(`/tokens/${enc(id)}`, send("DELETE")),

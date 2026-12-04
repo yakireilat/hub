@@ -69,3 +69,45 @@ export interface ContainersPayload {
   /** Nodes whose proxy didn't answer, with why. */
   errors: { node: string; message: string }[];
 }
+
+/** Which newer versions count for an image: any, the same major (18.x stays 18.x), or patches (18.1.x). */
+export type UpdateTrack = "all" | "major" | "minor";
+
+/** The newest tag of the same shape in the registry, overall and within the running major and minor version. */
+export interface NewerTags {
+  any: string | null;
+  major: string | null;
+  minor: string | null;
+}
+
+/** How one image is watched; kept per repository, so it survives a version bump. */
+export interface UpdatePrefs {
+  monitor: boolean;
+  track: UpdateTrack;
+  /** A version to stay quiet about; a newer one than it shows again. */
+  skip: string | null;
+}
+
+/** One pinned image on the Updates screen. */
+export interface ImageUpdateView extends UpdatePrefs {
+  image: string;
+  repo: string;
+  name: string;
+  nodes: string[];
+  current: string;
+  /** What `track` and `skip` allow; null = nothing to do. */
+  available: string | null;
+  /** The newest of any kind, when `track` or `skip` hides it. */
+  hidden: string | null;
+  /** The last check couldn't read this image's registry. */
+  error?: string;
+}
+
+export interface UpdatesPayload {
+  /** When the registries were last read; null = never. */
+  checkedAt: number | null;
+  checking: boolean;
+  images: ImageUpdateView[];
+  /** Nodes whose Docker proxy didn't answer. */
+  errors: { node: string; message: string }[];
+}

@@ -65,7 +65,7 @@ describe("image updates", () => {
   });
 
   it("finds the newest tag of the same shape across pages, after the registry's token challenge", async () => {
-    const { newestTag } = await import("./index");
+    const { newerTags } = await import("./index");
     const calls: string[] = [];
     const fake = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
@@ -75,13 +75,14 @@ describe("image updates", () => {
       if (auth !== "Bearer t1") {
         return new Response("", { status: 401, headers: { "www-authenticate": 'Bearer realm="https://auth.example/token",service="reg"' } });
       }
-      if (url.endsWith("n=1000")) {
+      if (!url.includes("last=")) {
         return Response.json({ tags: ["7.0.3.10918-ls328", "7.0.3.10918-ls330", "7.0.10.1-ls1", "latest"] }, { headers: { link: '</v2/linuxserver/radarr/tags/list?last=x&n=1000>; rel="next"' } });
       }
-      return Response.json({ tags: ["7.0.9.9-ls400", "8.0.0-beta"] });
+      return Response.json({ tags: ["7.0.9.9-ls400", "8.0.0-beta", "8.1.0.2-ls3"] });
     }) as typeof fetch;
-    expect(await newestTag("lscr.io/linuxserver/radarr:7.0.3.10918-ls328", fake)).toBe("7.0.10.1-ls1");
+    expect(await newerTags("lscr.io/linuxserver/radarr:7.0.3.10918-ls328", fake)).toEqual({ any: "8.1.0.2-ls3", major: "7.0.10.1-ls1", minor: "7.0.10.1-ls1" });
     expect(calls.filter((c) => c.includes("/token")).length).toBe(1);
+    expect(await newerTags("postgres:18.1-alpine", (async () => Response.json({ tags: ["18.1-alpine"] })) as typeof fetch)).toEqual({ any: null, major: null, minor: null });
     expect(calls.at(-1)).toBe("https://lscr.io/v2/linuxserver/radarr/tags/list?last=x&n=1000");
   });
 });

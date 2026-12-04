@@ -1,4 +1,4 @@
-import type { ContainerView } from "@hub/core";
+import type { ContainerView, NewerTags } from "@hub/core";
 
 /** Container names as Docker allows them; anything else never reaches the proxy. */
 export const CONTAINER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
@@ -123,13 +123,16 @@ export function registryOf(repo: string): { host: string; path: string } {
 }
 
 /**
- * The newest tag shaped like `tag` in the image's registry, or null when none is newer. One tag-list request per
- * page (the Registry v2 API, anonymous token on demand), no request per tag.
+ * The newest tags shaped like the running one in the image's registry: overall, within its major version and within
+ * its minor (null where nothing is newer). One tag-list request per page (the Registry v2 API, anonymous token on
+ * demand), no request per tag.
  */
-export async function newestTag(image: string, fetchFn: typeof fetch = fetch): Promise<string | null> {
+export async function newerTags(image: string, fetchFn: typeof fetch = fetch): Promise<NewerTags> {
+  const none: NewerTags = { any: null, major: null, minor: null };
   const { repo, tag } = splitImage(image);
   const pattern = tagPattern(tag);
-  if (!pattern) return null;
+  if (!pattern) return none;
+  const lead = (t: string, n: number) => (t.match(/\d+/g) ?? []).slice(0, n).join(".");
   const { host, path } = registryOf(repo);
   let token = "";
   const get = async (url: string): Promise<Response> => {
@@ -148,13 +151,21 @@ export async function newestTag(image: string, fetchFn: typeof fetch = fetch): P
   };
 
   const re = new RegExp(pattern);
-  let best: string | null = null;
+  const best = { ...none };
+  const keep = (k: keyof NewerTags, t: string) => {
+    if (tagNewer(t, best[k] ?? tag)) best[k] = t;
+  };
   let url: string | null = `https://${host}/v2/${path}/tags/list?n=1000`;
   for (let page = 0; url && page < 50; page++) {
     const r = await get(url);
     if (!r.ok) throw new Error(`${host} answered HTTP ${r.status} for ${path}`);
     const { tags } = (await r.json()) as { tags?: string[] | null };
-    for (const t of tags ?? []) if (re.test(t) && tagNewer(t, best ?? tag)) best = t;
+    for (const t of tags ?? []) {
+      if (!re.test(t)) continue;
+      keep("any", t);
+      if (lead(t, 1) === lead(tag, 1)) keep("major", t);
+      if (lead(t, 2) === lead(tag, 2)) keep("minor", t);
+    }
     const next = /<([^>]+)>;\s*rel="next"/.exec(r.headers.get("link") ?? "")?.[1];
     url = next ? new URL(next, `https://${host}`).toString() : null;
   }

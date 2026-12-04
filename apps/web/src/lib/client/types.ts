@@ -1,4 +1,4 @@
-import type { ActResult, AutomationsPayload, ContainersPayload, CalendarPayload, Command, InboxPayload, NewEventInput, NewTokenInput, NodesPayload, ServiceInput, ServiceSuggestion, ServicesPayload, ServiceView, TodayView, TokensPayload } from "@hub/core";
+import type { ActResult, AutomationsPayload, ContainersPayload, UpdatePrefs, UpdatesPayload, CalendarPayload, Command, InboxPayload, NewEventInput, NewTokenInput, NodesPayload, ServiceInput, ServiceSuggestion, ServicesPayload, ServiceView, TodayView, TokensPayload } from "@hub/core";
 
 export type SaveResult = ActResult & { service?: ServiceView; errors?: Record<string, string> };
 
@@ -35,6 +35,13 @@ export interface HubClient {
   /** The last 300 log lines, as text. */
   containerLogs(node: string, name: string): Promise<string>;
   restartContainer(node: string, name: string): Promise<ActResult>;
+  /** Pinned images, newer versions from the last registry check, and how each is watched. */
+  updates(): Promise<UpdatesPayload>;
+  /** Starts a registry check; the answer says checking: true until it's done. */
+  checkUpdates(): Promise<UpdatesPayload>;
+  setUpdatePrefs(repo: string, prefs: Partial<UpdatePrefs>): Promise<ActResult>;
+  /** Sends the weekly updates email now, marked as a test. */
+  sendUpdatesTest(): Promise<ActResult>;
   /** Settings → API: tokens and the audit log. People only. */
   tokens(): Promise<TokensPayload>;
   /** The answer carries the token itself, once. */

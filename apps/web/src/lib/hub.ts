@@ -7,9 +7,10 @@ import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
-import { createDocker, newestTag, pinnedImages, splitImage } from "@hub/adapter-docker";
+import { createDocker, newerTags, pinnedImages, splitImage } from "@hub/adapter-docker";
 import { createAlerts, webhookSender } from "./alerts";
 import { updatesEmail, type UpdateRow } from "./updates-email";
+import { readPrefs, updateView, type CheckResult } from "./updates";
 import {
   createHub,
   mergeServices,
@@ -22,6 +23,8 @@ import {
   uniqueServiceId,
   type ActResult,
   type ContainersPayload,
+  type UpdatePrefs,
+  type UpdatesPayload,
   applySnoozes,
   buildInbox,
   type InboxPayload,
@@ -507,47 +510,102 @@ function notifySender() {
 }
 
 const SENT_WEEK = "updates.sent_week";
+const LAST_CHECK = "updates.last_check";
+const PREFS = "updates.prefs";
+
+function setting<T>(key: string, fallback: T): T {
+  try {
+    return (JSON.parse(hubDb().getSetting(key) ?? "null") as T) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** The last registry check: when, and per image what is newer. */
+const lastCheck = () => setting<{ at: number | null; results: Record<string, CheckResult> }>(LAST_CHECK, { at: null, results: {} });
+/** Preferences per repository (not per tag), so a version bump keeps them. */
+const allPrefs = () => setting<Record<string, unknown>>(PREFS, {});
+
+let checking: Promise<void> | null = null;
 
 /**
- * Every pinned image on every node with a Docker proxy, checked against its registry: one tag-list request per
- * image (a few pages for big repos), one image at a time. An image whose registry doesn't answer is named, not dropped.
+ * Reads every pinned image's registry, one image at a time (one tag-list request per page, so a minute or so for
+ * all of them), and stores the result. A check already running is joined, not started twice.
  */
-async function imagesBehind(): Promise<{ rows: UpdateRow[]; watched: number; unchecked: string[] }> {
-  const { containers, errors } = await containersPayload();
-  const images = pinnedImages(containers);
-  const rows: UpdateRow[] = [];
-  const unchecked = errors.map((e) => `${e.node} (no Docker proxy answer)`);
-  for (const [image, nodes] of images) {
+export function checkUpdates(): Promise<void> {
+  checking ??= (async () => {
     try {
-      const newest = await newestTag(image);
-      const { repo, tag } = splitImage(image);
-      if (newest) rows.push({ name: repo.split("/").pop()!, image, nodes, current: tag, newest });
-    } catch (e) {
-      console.error(`update check for ${image} failed`, e);
-      unchecked.push(image);
+      const { containers } = await containersPayload();
+      const results: Record<string, CheckResult> = {};
+      for (const image of pinnedImages(containers).keys()) {
+        try {
+          results[image] = await newerTags(image);
+        } catch (e) {
+          results[image] = { any: null, major: null, minor: null, error: e instanceof Error ? e.message : String(e) };
+        }
+      }
+      hubDb().setSetting(LAST_CHECK, JSON.stringify({ at: Date.now(), results }));
+    } finally {
+      checking = null;
     }
-  }
-  return { rows, watched: images.size, unchecked };
+  })();
+  return checking;
+}
+
+/** The Updates screen: every pinned image on the nodes, with the last check's findings and its preferences. */
+export async function updatesPayload(): Promise<UpdatesPayload> {
+  const { containers, errors } = await containersPayload();
+  const { at, results } = lastCheck();
+  const prefs = allPrefs();
+  const images = [...pinnedImages(containers)].map(([image, nodes]) =>
+    updateView(image, nodes, results[image], readPrefs(prefs[splitImage(image).repo])),
+  );
+  return { checkedAt: at, checking: checking !== null, images: images.sort((a, b) => a.name.localeCompare(b.name)), errors };
+}
+
+/** Changes how one repository is watched. Only the fields given change. */
+export function setUpdatePrefs(input: { repo?: unknown } & Partial<Record<keyof UpdatePrefs, unknown>>): ActResult {
+  if (typeof input.repo !== "string" || !/^[\w./:-]{1,200}$/.test(input.repo)) return { ok: false, message: "Send the image's repo, e.g. postgres." };
+  const all = allPrefs();
+  const next = readPrefs({ ...readPrefs(all[input.repo]), ...input });
+  hubDb().setSetting(PREFS, JSON.stringify({ ...all, [input.repo]: next }));
+  const name = input.repo.split("/").pop();
+  return {
+    ok: true,
+    message:
+      input.skip !== undefined
+        ? next.skip
+          ? `Skipping ${name} ${next.skip}.`
+          : `${name}: no version skipped.`
+        : input.monitor !== undefined
+          ? `${name} ${next.monitor ? "is watched" : "isn't watched"} now.`
+          : `${name}: ${{ all: "every newer version counts", major: "same major version only", minor: "patches only" }[next.track]}.`,
+  };
 }
 
 /**
- * The weekly updates email, Sundays after 08:00 UTC: every pinned image a node runs behind its registry's newest
- * version of the same shape. Nothing behind, no email. `test` sends now, whatever the day, and changes nothing.
+ * The weekly updates email, Sundays after 08:00 UTC: reads the registries, then lists every watched image with a
+ * version its preferences allow. Nothing to report, no email. `test` sends now from the last check (reading the
+ * registries first if there is none), whatever the day, and changes nothing else.
  */
 export async function updatesDigest({ now = new Date(), test = false } = {}): Promise<ActResult> {
   const week = new Date(now.getTime() - now.getUTCDay() * 86_400_000).toISOString().slice(0, 10);
   if (!test && (now.getUTCDay() !== 0 || now.getUTCHours() < 8 || hubDb().getSetting(SENT_WEEK) === week)) {
     return { ok: true, message: "Not due." };
   }
-  // Marked before the checks, so a slow or failing round can't run twice in one week.
+  // Marked before the check, so a slow or failing round can't run twice in one week.
   if (!test) hubDb().setSetting(SENT_WEEK, week);
-  const { rows, watched, unchecked } = await imagesBehind();
-  if (!test && !rows.length && !unchecked.length) return { ok: true, message: "Nothing behind; no email." };
+  if (!test || lastCheck().at === null) await checkUpdates();
+  const { images, errors } = await updatesPayload();
+  const watched = images.filter((i) => i.monitor);
+  const rows: UpdateRow[] = watched.flatMap((i) => (i.available ? [{ name: i.name, image: i.image, nodes: i.nodes, current: i.current, newest: i.available }] : []));
+  const unchecked = [...errors.map((e) => `${e.node} (no Docker proxy answer)`), ...watched.filter((i) => i.error).map((i) => i.image)];
+  if (!test && !rows.length && !unchecked.length) return { ok: true, message: "Nothing to update; no email." };
   const send = notifySender();
   if (!send) return { ok: false, message: "HUB_NOTIFY_WEBHOOK isn't set, so there is nowhere to send it." };
-  const note = test ? "Test send. The real one comes on Sundays, and only when something is behind." : undefined;
-  const e = updatesEmail(rows, watched, `${PUBLIC_URL}/containers`, note, unchecked);
+  const note = test ? "Test send. The real one comes on Sundays, and only when something can be updated." : undefined;
+  const e = updatesEmail(rows, watched.length, `${PUBLIC_URL}/updates`, note, unchecked);
   return (await send(e.title, "info", e.text, e.html))
-    ? { ok: true, message: `Sent: ${rows.length} behind of ${watched} watched${unchecked.length ? `, ${unchecked.length} not checked` : ""}.` }
+    ? { ok: true, message: `Sent: ${rows.length} to update of ${watched.length} watched${unchecked.length ? `, ${unchecked.length} not checked` : ""}.` }
     : { ok: false, message: "n8n didn't take it; see hub-web's log." };
 }

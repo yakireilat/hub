@@ -16,6 +16,7 @@ import {
   type WorkflowView,
 } from "@hub/core";
 import { captureResult } from "@/lib/capture";
+import { readPrefs, updateView } from "@/lib/updates";
 import type { HubClient, SaveResult } from "./types";
 
 const SAMPLE: ManagedService[] = [
@@ -49,6 +50,7 @@ export function createDemoClient(): HubClient {
   const removed = new Map<string, ManagedService>();
   // Settings → API: one sample token that Home Assistant uses, with a few calls in the log.
   const t0 = Date.now();
+  const updatePrefs: Record<string, unknown> = {};
   let tokens: TokenView[] = [
     { id: "4f1c9a20b7e3", name: "Home Assistant", scopes: ["services:read", "today:read"], createdAt: t0 - 12 * 86_400_000, expiresAt: t0 + 78 * 86_400_000, lastUsedAt: t0 - 4 * 60_000, revokedAt: null },
   ];
@@ -208,6 +210,30 @@ ${t(1)} GET /health 200 2ms
     },
     async restartContainer(_node, name) {
       return { ok: true, message: `Restarted ${name} (sample)` };
+    },
+    async updates() {
+      const prefs = (repo: string) => readPrefs(updatePrefs[repo]);
+      return {
+        checkedAt: t0 - 3 * 3_600_000,
+        checking: false,
+        errors: [],
+        images: [
+          updateView("gitea/gitea:1.24.2", ["core-01"], { any: "1.25.0", major: "1.25.0", minor: "1.24.6" }, prefs("gitea/gitea")),
+          updateView("n8nio/n8n:2.46.4", ["core-01"], { any: "3.5.3", major: "2.48.0", minor: null }, prefs("n8nio/n8n")),
+          updateView("postgres:18.1-alpine", ["niflheim"], { any: "19.0-alpine", major: "18.3-alpine", minor: null }, prefs("postgres")),
+          updateView("lscr.io/linuxserver/sonarr:4.0.20.3014-ls6", ["niflheim"], { any: null, major: null, minor: null }, prefs("lscr.io/linuxserver/sonarr")),
+        ],
+      };
+    },
+    async checkUpdates() {
+      return this.updates();
+    },
+    async setUpdatePrefs(repo, p) {
+      updatePrefs[repo] = { ...readPrefs(updatePrefs[repo]), ...p };
+      return { ok: true, message: "Saved (sample)" };
+    },
+    async sendUpdatesTest() {
+      return { ok: true, message: "The demo doesn't send email." };
     },
     async tokens() {
       return { tokens: tokens.map((t) => ({ ...t })), audit: [...audit], apiUrl: "https://hub-api.example.net" };

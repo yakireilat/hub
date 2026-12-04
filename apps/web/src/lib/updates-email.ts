@@ -77,7 +77,7 @@ export function updatesEmail(rows: UpdateRow[], watched: number, link: string, n
           : ""
       }
       <tr><td style="padding:28px 32px 32px;">
-        <a href="${esc(link)}" style="display:inline-block;background:#0071e3;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:11px 22px;border-radius:980px;">Open Containers</a>
+        <a href="${esc(link)}" style="display:inline-block;background:#0071e3;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:11px 22px;border-radius:980px;">Open Updates</a>
       </td></tr>
     </table>
     <div style="font-size:12px;color:#86868b;padding-top:16px;">Sent by the hub every Sunday. Pinned versions change only when you change them.</div>

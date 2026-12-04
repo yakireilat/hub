@@ -12,6 +12,7 @@ export const NAV: NavEntry[] = [
   { slug: "calendar", href: "/calendar", label: "Calendar", key: "c" },
   { slug: "services", href: "/services", label: "Services", key: "s" },
   { slug: "containers", href: "/containers", label: "Containers", key: "d" },
+  { slug: "updates", href: "/updates", label: "Updates", key: "u" },
   { slug: "automations", href: "/automations", label: "Automations", key: "a" },
   { slug: "settings", href: "/settings", label: "Settings", key: "," },
 ];
