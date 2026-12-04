@@ -101,7 +101,8 @@ async function plan(repo, from, to) {
 
   // The new version must exist for this machine's CPU.
   try {
-    const m = JSON.parse(await docker(["manifest", "inspect", `${repo}:${to}`], 60_000));
+    // buildx, not `docker manifest inspect`: that one hangs about a minute after it has the answer.
+    const m = JSON.parse(await docker(["buildx", "imagetools", "inspect", "--raw", `${repo}:${to}`], 60_000));
     const arch = { x64: "amd64", arm64: "arm64" }[process.arch] ?? process.arch;
     if (m.manifests && !m.manifests.some((x) => x.platform?.os === "linux" && x.platform?.architecture === arch)) {
       block(`${repo}:${to} has no linux/${arch} build.`);
