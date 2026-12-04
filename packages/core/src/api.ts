@@ -117,6 +117,8 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "POST", path: "/api/v1/updates/check", summary: "Read every image's registry now (people only)", access: "person" },
   { method: "PATCH", path: "/api/v1/updates/prefs", summary: "Change how one image is watched (people only)", access: "person" },
   { method: "POST", path: "/api/v1/updates/digest", summary: "Send the weekly updates email now, as a test (people only)", access: "person" },
+  { method: "POST", path: "/api/v1/updates/review", summary: "Review updating one image: what blocks it and what it would change (people only)", access: "person" },
+  { method: "POST", path: "/api/v1/updates/apply", summary: "Update one image now, when its review passes (people only)", access: "person" },
   { method: "GET", path: "/api/v1/tokens", summary: "API tokens (people only)", access: "person" },
   { method: "POST", path: "/api/v1/tokens", summary: "Create a token; the secret is shown once (people only)", access: "person", body: { name: "Home Assistant", scopes: ["services:read"], expiresInDays: 90 } },
   { method: "DELETE", path: "/api/v1/tokens/{id}", summary: "Revoke a token (people only)", access: "person" },

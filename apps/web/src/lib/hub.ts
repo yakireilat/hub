@@ -10,7 +10,7 @@ import { createTailscaleReader } from "@hub/adapter-tailscale";
 import { createDocker, newerTags, pinnedImages, splitImage } from "@hub/adapter-docker";
 import { createAlerts, webhookSender } from "./alerts";
 import { updatesEmail, type UpdateRow } from "./updates-email";
-import { readPrefs, updateView, type CheckResult } from "./updates";
+import { hubChecks, readPrefs, updateView, type CheckResult } from "./updates";
 import {
   createHub,
   mergeServices,
@@ -23,7 +23,10 @@ import {
   uniqueServiceId,
   type ActResult,
   type ContainersPayload,
+  type UpdateCheck,
+  type UpdateOutcome,
   type UpdatePrefs,
+  type UpdateReview,
   type UpdatesPayload,
   applySnoozes,
   buildInbox,
@@ -557,9 +560,11 @@ export async function updatesPayload(): Promise<UpdatesPayload> {
   const { containers, errors } = await containersPayload();
   const { at, results } = lastCheck();
   const prefs = allPrefs();
-  const images = [...pinnedImages(containers)].map(([image, nodes]) =>
-    updateView(image, nodes, results[image], readPrefs(prefs[splitImage(image).repo])),
-  );
+  const last = lastUpdates();
+  const images = [...pinnedImages(containers)].map(([image, nodes]) => {
+    const { repo } = splitImage(image);
+    return { ...updateView(image, nodes, results[image], readPrefs(prefs[repo])), updating: updating.has(repo), last: last[repo] };
+  });
   return { checkedAt: at, checking: checking !== null, images: images.sort((a, b) => a.name.localeCompare(b.name)), errors };
 }
 
@@ -579,8 +584,104 @@ export function setUpdatePrefs(input: { repo?: unknown } & Partial<Record<keyof 
           : `${name}: no version skipped.`
         : input.monitor !== undefined
           ? `${name} ${next.monitor ? "is watched" : "isn't watched"} now.`
+          : input.auto !== undefined
+            ? `${name}: ${next.auto ? "updates itself on Sundays when the review passes" : "updates only when you say"}.`
           : `${name}: ${{ all: "every newer version counts", major: "same major version only", minor: "patches only" }[next.track]}.`,
   };
+}
+
+const LAST_UPDATE = "updates.last_update";
+/** How the hub's last update of each repository went. */
+const lastUpdates = () => setting<Record<string, UpdateOutcome>>(LAST_UPDATE, {});
+/** Repositories being updated now. */
+const updating = new Set<string>();
+
+/** A node's hub-updater (deploy/updater). Its answers: { ok, message, checks? }. */
+async function callUpdater(node: string, body: { repo: string; from: string; to: string; dry: boolean }, timeoutMs: number) {
+  const url = state().config.nodes.find((n) => n.id === node)?.updater;
+  if (!url) throw new Error(`${node} has no updater in hub.yaml`);
+  const r = await fetch(`${url}/update`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${process.env.HUB_UPDATER_TOKEN ?? ""}` },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const out = (await r.json().catch(() => ({ ok: false, message: `HTTP ${r.status}` }))) as { ok: boolean; message: string; checks?: UpdateCheck[] };
+  return out;
+}
+
+/**
+ * Reviews updating one image to the version its settings allow: the hub's own rules (settings, major versions,
+ * databases), then each node's updater, which checks the compose file, the change and the new image's build.
+ */
+export async function reviewUpdate(image: string): Promise<UpdateReview> {
+  const view = (await updatesPayload()).images.find((i) => i.image === image);
+  const checks: UpdateCheck[] = view
+    ? hubChecks(view, (node) => !!state().config.nodes.find((n) => n.id === node)?.updater)
+    : [{ level: "block", text: "No container runs this image now." }];
+  if (view?.updating) checks.push({ level: "block", text: "It is being updated now." });
+  if (view?.available && !checks.some((c) => c.level === "block")) {
+    const { repo, tag } = splitImage(image);
+    const answers = await Promise.all(
+      view.nodes.map((node) =>
+        callUpdater(node, { repo, from: tag, to: view.available!, dry: true }, 120_000).then(
+          (r) => (r.checks?.length ? r.checks : [{ level: r.ok ? "ok" : "block", text: r.message } as UpdateCheck]).map((c) => ({ ...c, text: `${node}: ${c.text}` })),
+          (e: unknown) => [{ level: "block", text: `${node}: the updater didn't answer (${e instanceof Error ? e.message : String(e)}).` } as UpdateCheck],
+        ),
+      ),
+    );
+    checks.push(...answers.flat());
+  }
+  const canUpdate = !!view?.available && !checks.some((c) => c.level === "block");
+  return { image, target: view?.available ?? null, checks, canUpdate, autoOk: canUpdate && !checks.some((c) => c.level === "warn") };
+}
+
+/** Updates one reviewed image on every node that runs it, one node at a time; stops at the first that fails. */
+async function runUpdate(image: string, to: string, nodes: string[]): Promise<UpdateOutcome> {
+  const { repo, tag } = splitImage(image);
+  updating.add(repo);
+  const said: string[] = [];
+  let ok = true;
+  try {
+    for (const node of nodes) {
+      try {
+        const r = await callUpdater(node, { repo, from: tag, to, dry: false }, 25 * 60_000);
+        said.push(`${node}: ${r.message}`);
+        if (!r.ok) {
+          ok = false;
+          break;
+        }
+      } catch (e) {
+        said.push(`${node}: ${e instanceof Error ? e.message : String(e)}`);
+        ok = false;
+        break;
+      }
+    }
+    // Read the new version's registry now, so the screen doesn't show it as unchecked until Sunday.
+    if (ok) {
+      const c = lastCheck();
+      const fresh = await newerTags(`${repo}:${to}`).catch((): CheckResult => ({ any: null, major: null, minor: null }));
+      hubDb().setSetting(LAST_CHECK, JSON.stringify({ ...c, results: { ...c.results, [`${repo}:${to}`]: fresh } }));
+    }
+  } finally {
+    updating.delete(repo);
+  }
+  const outcome: UpdateOutcome = { at: Date.now(), from: tag, to, ok, message: said.join(" ") };
+  hubDb().setSetting(LAST_UPDATE, JSON.stringify({ ...lastUpdates(), [repo]: outcome }));
+  return outcome;
+}
+
+/**
+ * Starts updating an image after a fresh review, and answers at once: pulling and restarting can take minutes,
+ * longer than nginx waits. The Updates screen follows it through `updating` and `last`.
+ */
+export async function startUpdate(image: unknown): Promise<ActResult> {
+  if (typeof image !== "string" || !image.includes(":")) return { ok: false, message: "Send the image, e.g. postgres:18.1-alpine." };
+  const review = await reviewUpdate(image);
+  if (!review.canUpdate || !review.target) return { ok: false, message: review.checks.find((c) => c.level === "block")?.text ?? "Nothing to update." };
+  const view = (await updatesPayload()).images.find((i) => i.image === image)!;
+  void runUpdate(image, review.target, view.nodes).catch((e) => console.error("update failed", image, e));
+  return { ok: true, message: `Updating ${view.name} to ${review.target}…` };
 }
 
 /**
@@ -596,16 +697,24 @@ export async function updatesDigest({ now = new Date(), test = false } = {}): Pr
   // Marked before the check, so a slow or failing round can't run twice in one week.
   if (!test) hubDb().setSetting(SENT_WEEK, week);
   if (!test || lastCheck().at === null) await checkUpdates();
+  // Auto-update: images set to it, whose review passes with no warning (so never a major version), one at a time.
+  const applied: (UpdateOutcome & { name: string })[] = [];
+  if (!test) {
+    for (const i of (await updatesPayload()).images.filter((x) => x.monitor && x.auto && x.available)) {
+      const review = await reviewUpdate(i.image);
+      if (review.autoOk && review.target) applied.push({ ...(await runUpdate(i.image, review.target, i.nodes)), name: i.name });
+    }
+  }
   const { images, errors } = await updatesPayload();
   const watched = images.filter((i) => i.monitor);
   const rows: UpdateRow[] = watched.flatMap((i) => (i.available ? [{ name: i.name, image: i.image, nodes: i.nodes, current: i.current, newest: i.available }] : []));
   const unchecked = [...errors.map((e) => `${e.node} (no Docker proxy answer)`), ...watched.filter((i) => i.error).map((i) => i.image)];
-  if (!test && !rows.length && !unchecked.length) return { ok: true, message: "Nothing to update; no email." };
+  if (!test && !rows.length && !unchecked.length && !applied.length) return { ok: true, message: "Nothing to update; no email." };
   const send = notifySender();
   if (!send) return { ok: false, message: "HUB_NOTIFY_WEBHOOK isn't set, so there is nowhere to send it." };
   const note = test ? "Test send. The real one comes on Sundays, and only when something can be updated." : undefined;
-  const e = updatesEmail(rows, watched.length, `${PUBLIC_URL}/updates`, note, unchecked);
-  return (await send(e.title, "info", e.text, e.html))
+  const e = updatesEmail(rows, watched.length, `${PUBLIC_URL}/updates`, note, unchecked, applied);
+  return (await send(e.title, applied.some((a) => !a.ok) ? "error" : "info", e.text, e.html))
     ? { ok: true, message: `Sent: ${rows.length} to update of ${watched.length} watched${unchecked.length ? `, ${unchecked.length} not checked` : ""}.` }
     : { ok: false, message: "n8n didn't take it; see hub-web's log." };
 }

@@ -1,4 +1,4 @@
-import type { ActResult, AutomationsPayload, ContainersPayload, UpdatePrefs, UpdatesPayload, CalendarPayload, Command, InboxPayload, NewEventInput, NewTokenInput, NodesPayload, ServiceInput, ServiceSuggestion, ServicesPayload, ServiceView, TodayView, TokensPayload } from "@hub/core";
+import type { ActResult, AutomationsPayload, ContainersPayload, UpdatePrefs, UpdateReview, UpdatesPayload, CalendarPayload, Command, InboxPayload, NewEventInput, NewTokenInput, NodesPayload, ServiceInput, ServiceSuggestion, ServicesPayload, ServiceView, TodayView, TokensPayload } from "@hub/core";
 
 export type SaveResult = ActResult & { service?: ServiceView; errors?: Record<string, string> };
 
@@ -42,6 +42,10 @@ export interface HubClient {
   setUpdatePrefs(repo: string, prefs: Partial<UpdatePrefs>): Promise<ActResult>;
   /** Sends the weekly updates email now, marked as a test. */
   sendUpdatesTest(): Promise<ActResult>;
+  /** What updating an image would do, and what blocks it. Takes a few seconds: it asks the nodes. */
+  reviewUpdate(image: string): Promise<UpdateReview>;
+  /** Starts updating an image when its review passes; `updates()` follows it. */
+  applyUpdate(image: string): Promise<ActResult>;
   /** Settings → API: tokens and the audit log. People only. */
   tokens(): Promise<TokensPayload>;
   /** The answer carries the token itself, once. */

@@ -1,0 +1,36 @@
+# hub-updater on niflheim: lives in /opt/stacks/hub-updater next to agent.mjs, with UPDATER_TOKEN in .env
+# (the same value as HUB_UPDATER_TOKEN in the hub's .env on core-01). Not deployed by CI: after changing
+# agent.mjs, copy it there and run `docker compose up -d --build`.
+name: hub-updater
+
+services:
+  updater:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM docker:29.10.1-cli
+        RUN apk add --no-cache nodejs
+        COPY agent.mjs /app/agent.mjs
+        ENTRYPOINT ["node", "/app/agent.mjs"]
+    image: hub-updater:local
+    container_name: hub-updater
+    restart: unless-stopped
+    mem_limit: 192m
+    environment:
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      UPDATER_ROOTS: /opt/stacks/arr:/opt/stacks/monitoring
+      UPDATER_NODE: niflheim
+    # Same paths as on the host: compose resolves each stack's relative paths (env files) from its folder.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/stacks/arr:/opt/stacks/arr
+      - /opt/stacks/monitoring:/opt/stacks/monitoring
+    # Tailnet address only: core-01's hub-web calls it there, as it does niflheim's Docker proxy.
+    ports:
+      - "100.100.101.100:8091:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

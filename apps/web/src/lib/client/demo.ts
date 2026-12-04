@@ -16,7 +16,7 @@ import {
   type WorkflowView,
 } from "@hub/core";
 import { captureResult } from "@/lib/capture";
-import { readPrefs, updateView } from "@/lib/updates";
+import { hubChecks, readPrefs, updateView } from "@/lib/updates";
 import type { HubClient, SaveResult } from "./types";
 
 const SAMPLE: ManagedService[] = [
@@ -234,6 +234,21 @@ ${t(1)} GET /health 200 2ms
     },
     async sendUpdatesTest() {
       return { ok: true, message: "The demo doesn't send email." };
+    },
+    async reviewUpdate(image) {
+      const view = (await this.updates()).images.find((i) => i.image === image);
+      const checks = view ? hubChecks(view, () => true) : [];
+      if (view?.available && !checks.some((c) => c.level === "block")) {
+        checks.push(
+          { level: "ok", text: `${view.nodes[0]}: /opt/stacks/sample/docker-compose.yml: ${view.name} (1 line); compose accepts the change.` },
+          { level: "ok", text: `${view.nodes[0]}: ${view.repo}:${view.available} is published for this machine.` },
+        );
+      }
+      const canUpdate = !!view?.available && !checks.some((c) => c.level === "block");
+      return { image, target: view?.available ?? null, checks, canUpdate, autoOk: canUpdate && !checks.some((c) => c.level === "warn") };
+    },
+    async applyUpdate() {
+      return { ok: false, message: "The demo doesn't change containers." };
     },
     async tokens() {
       return { tokens: tokens.map((t) => ({ ...t })), audit: [...audit], apiUrl: "https://hub-api.example.net" };

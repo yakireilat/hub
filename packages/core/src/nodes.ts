@@ -86,6 +86,34 @@ export interface UpdatePrefs {
   track: UpdateTrack;
   /** A version to stay quiet about; a newer one than it shows again. */
   skip: string | null;
+  /** Sunday's check applies a version that passes review with no warnings (never a major one). */
+  auto: boolean;
+}
+
+/** One finding of an update review: ok, warn (needs a person to decide), block (can't be done here). */
+export interface UpdateCheck {
+  level: "ok" | "warn" | "block";
+  text: string;
+}
+
+export interface UpdateReview {
+  image: string;
+  /** The version the update would move to; null = nothing to move to. */
+  target: string | null;
+  checks: UpdateCheck[];
+  /** No check blocks it. */
+  canUpdate: boolean;
+  /** No check blocks or warns, so auto-update may take it. */
+  autoOk: boolean;
+}
+
+/** How the last update of an image went. */
+export interface UpdateOutcome {
+  at: number;
+  from: string;
+  to: string;
+  ok: boolean;
+  message: string;
 }
 
 /** One pinned image on the Updates screen. */
@@ -101,6 +129,10 @@ export interface ImageUpdateView extends UpdatePrefs {
   hidden: string | null;
   /** The last check couldn't read this image's registry. */
   error?: string;
+  /** An update of this image is running now. */
+  updating?: boolean;
+  /** The last update the hub made to this repository. */
+  last?: UpdateOutcome;
 }
 
 export interface UpdatesPayload {

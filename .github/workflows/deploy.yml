@@ -104,9 +104,10 @@ jobs:
         # compose.yml and hub.yaml wait in incoming/: deploy.sh saves the current ones as the rollback
         # point before it puts them in place. Services added in the UI live in hub.db, not here.
         run: |
-          ssh "$TARGET" mkdir -p "$DIR/incoming"
+          ssh "$TARGET" mkdir -p "$DIR/incoming" "$DIR/updater"
           scp deploy/compose.yml deploy/hub.yaml "$TARGET:$DIR/incoming/"
           scp deploy/deploy.sh "$TARGET:$DIR/"
+          scp deploy/updater/agent.mjs "$TARGET:$DIR/updater/"
       - name: Deploy
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | ssh "$TARGET" docker login ghcr.io -u "${{ github.actor }}" --password-stdin

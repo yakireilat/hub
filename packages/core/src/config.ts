@@ -11,6 +11,8 @@ const node = z.object({
   instance: z.string().optional(),
   /** A Docker socket proxy (list, logs, restart only), for the Containers list. */
   docker: z.string().url().optional(),
+  /** Its hub-updater (deploy/updater), which changes image tags in compose files. Token: HUB_UPDATER_TOKEN. */
+  updater: z.string().url().optional(),
 });
 
 const space = z.object({

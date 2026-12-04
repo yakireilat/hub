@@ -49,9 +49,46 @@ services:
     networks:
       - docker
 
+  # Updates an image when you press Update on the Updates screen (or Sunday's auto-update): pulls the new tag,
+  # changes the image line in the compose file that runs it, restarts those services and goes back if they don't
+  # come up. It holds the Docker socket and the stack folders below, so it answers only hub-web (private docker
+  # network) and only with HUB_UPDATER_TOKEN from .env. The hub's own stack isn't among them: CI deploys it.
+  updater:
+    build:
+      context: ./updater
+      dockerfile_inline: |
+        FROM docker:29.10.1-cli
+        RUN apk add --no-cache nodejs
+        COPY agent.mjs /app/agent.mjs
+        ENTRYPOINT ["node", "/app/agent.mjs"]
+    image: hub-updater:local
+    container_name: hub-updater
+    restart: unless-stopped
+    mem_limit: 192m
+    environment:
+      UPDATER_TOKEN: ${HUB_UPDATER_TOKEN:-}
+      UPDATER_ROOTS: /root/system/services:/opt/stacks
+      UPDATER_NODE: core-01
+    # Same paths as on the host: compose resolves each stack's relative paths from its folder.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /root/system/services:/root/system/services
+      - /opt/stacks:/opt/stacks
+    networks:
+      - docker
+      - egress
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
 networks:
   docker:
     internal: true
+  # The updater reads image manifests from registries; docker is internal, so it needs a way out.
+  egress: {}
   # Shared with nginx, so it can proxy hub.mesh.net to hub-web:3000.
   # Fixed IPs: services there pin low addresses, and a dynamic one can take them on a docker restart.
   mesh:

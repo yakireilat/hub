@@ -14,7 +14,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-up() { HUB_IMAGE=$1 docker compose up -d --wait --wait-timeout 120 --remove-orphans; }
+# --build: hub-updater is built here from updater/agent.mjs; an unchanged agent is a cached no-op.
+up() { HUB_IMAGE=$1 docker compose up -d --build --wait --wait-timeout 180 --remove-orphans; }
 
 # Email through n8n's "hub-notify" webhook (n8n sends it with its Gmail credential) when .env has
 # HUB_NOTIFY_WEBHOOK. Sent from inside hub-web, which shares the mesh network with n8n. Never fails the deploy.

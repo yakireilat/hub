@@ -1,10 +1,11 @@
 "use client";
 
-import type { ImageUpdateView, UpdatePrefs, UpdatesPayload, UpdateTrack } from "@hub/core";
+import type { ImageUpdateView, UpdatePrefs, UpdateReview, UpdatesPayload, UpdateTrack } from "@hub/core";
 import { useCallback, useEffect, useState } from "react";
 import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 import { duration } from "@/lib/format";
+import { majorOf } from "@/lib/updates";
 
 type Filter = "all" | "updates" | "off";
 
@@ -14,7 +15,6 @@ const TRACKS: { value: UpdateTrack; label: string }[] = [
   { value: "minor", label: "Patches only" },
 ];
 
-const major = (tag: string) => tag.match(/\d+/)?.[0];
 const pill = "min-h-8 rounded-full bg-raised px-3 text-[13px] font-medium text-accent hover:bg-divider disabled:opacity-60";
 
 export default function UpdatesPage() {
@@ -35,9 +35,9 @@ export default function UpdatesPage() {
     }
   }, [client]);
   useEffect(() => void reload(), [reload]);
-  // While a registry check runs, look again every few seconds until it's done.
+  // While a registry check or an update runs, look again every few seconds until it's done.
   useEffect(() => {
-    if (!data?.checking) return;
+    if (!data?.checking && !data?.images.some((i) => i.updating)) return;
     const t = window.setTimeout(() => void reload(), 3_000);
     return () => window.clearTimeout(t);
   }, [data, reload]);
@@ -152,22 +152,54 @@ export default function UpdatesPage() {
               {[...list]
                 .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
                 .map((i) => (
-                  <Row key={i.image} img={i} busy={busy === i.repo} onChange={(p) => void change(i, p)} />
+                  <Row key={i.image} img={i} busy={busy === i.repo} onChange={(p) => void change(i, p)} onUpdated={reload} />
                 ))}
             </ul>
           </section>
         ))}
 
       <p className="px-1 text-[13px] text-muted">
-        The hub reads each image&apos;s registry every Sunday and emails what can be updated. To update, change the image&apos;s tag in its
-        compose file and run <code className="font-mono">docker compose up -d</code> there; this list follows on its own.
+        The hub reads each image&apos;s registry every Sunday and emails what can be updated. Review checks an update against its
+        settings and the node&apos;s compose file; Update pulls it, changes the tag, restarts what uses it, and goes back to the old
+        tag if it doesn&apos;t come up healthy. Auto does that on Sundays for versions whose review has no warning, so never a major
+        one.
       </p>
     </div>
   );
 }
 
-function Row({ img: i, busy, onChange }: { img: ImageUpdateView; busy: boolean; onChange: (p: Partial<UpdatePrefs>) => void }) {
-  const isMajor = i.available && major(i.available) !== major(i.current);
+function Row({
+  img: i,
+  busy,
+  onChange,
+  onUpdated,
+}: {
+  img: ImageUpdateView;
+  busy: boolean;
+  onChange: (p: Partial<UpdatePrefs>) => void;
+  onUpdated: () => Promise<void>;
+}) {
+  const { client } = useHub();
+  const toast = useToast();
+  const [review, setReview] = useState<UpdateReview | "loading" | null>(null);
+  const isMajor = i.available && majorOf(i.available) !== majorOf(i.current);
+
+  async function openReview() {
+    setReview("loading");
+    try {
+      setReview(await client.reviewUpdate(i.image));
+    } catch (e) {
+      setReview(null);
+      toast({ ok: false, message: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  async function apply() {
+    const r = await client.applyUpdate(i.image);
+    toast(r);
+    if (r.ok) setReview(null);
+    await onUpdated();
+  }
+
   return (
     <li className={`flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-3 ${i.monitor ? "" : "opacity-60"}`}>
       <span aria-hidden="true" className={`w-4 text-center text-xs ${i.error ? "text-st-failed" : i.available ? "text-accent" : "text-st-up"}`}>
@@ -194,6 +226,16 @@ function Row({ img: i, busy, onChange }: { img: ImageUpdateView; busy: boolean; 
         </span>
         {i.hidden && <span className="font-sans text-[12px] text-muted">{i.hidden} is out{i.skip === i.hidden ? " (skipped)" : ""}</span>}
         {i.error && <span className="font-sans text-[12px] text-st-failed">Couldn&apos;t check: {i.error}</span>}
+        {i.updating ? (
+          <span className="font-sans text-[12px] text-accent">Updating… pulling and restarting, this takes a minute or two.</span>
+        ) : (
+          i.last &&
+          Date.now() - i.last.at < 7 * 86_400_000 && (
+            <span className={`max-w-md font-sans text-[12px] ${i.last.ok ? "text-st-up" : "text-st-failed"}`}>
+              {i.last.ok ? `Updated ${i.last.from} → ${i.last.to} ${duration(i.last.at)} ago.` : `Update to ${i.last.to} failed ${duration(i.last.at)} ago: ${i.last.message}`}
+            </span>
+          )
+        )}
       </span>
 
       <span className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:pl-7 sm:w-full sm:justify-end sm:pl-7">
@@ -212,6 +254,11 @@ function Row({ img: i, busy, onChange }: { img: ImageUpdateView; busy: boolean; 
             ))}
           </select>
         </label>
+        {i.available && !i.updating && (
+          <button type="button" disabled={busy || review === "loading"} onClick={() => (review ? setReview(null) : void openReview())} aria-expanded={!!review} className={pill}>
+            {review === "loading" ? "Reviewing…" : review ? "Close review" : "Review"}
+          </button>
+        )}
         {i.skip ? (
           <button type="button" disabled={busy} onClick={() => onChange({ skip: null })} className={pill}>
             Stop skipping {i.skip}
@@ -223,6 +270,10 @@ function Row({ img: i, busy, onChange }: { img: ImageUpdateView; busy: boolean; 
             </button>
           )
         )}
+        <label className="flex min-h-8 items-center gap-1.5 text-[13px] text-muted">
+          <input type="checkbox" checked={i.auto} disabled={busy} onChange={(e) => onChange({ auto: e.target.checked })} className="size-4 accent-accent" />
+          Auto
+        </label>
         <button
           type="button"
           role="switch"
@@ -238,6 +289,32 @@ function Row({ img: i, busy, onChange }: { img: ImageUpdateView; busy: boolean; 
           />
         </button>
       </span>
+
+      {review && review !== "loading" && (
+        <div className="flex w-full flex-col gap-2 rounded-[12px] bg-raised p-3 text-[13px] sm:ml-7">
+          <ul className="flex flex-col gap-1.5">
+            {review.checks.map((c, n) => (
+              <li key={n} className="flex gap-2">
+                <span aria-hidden="true" className={`w-4 flex-none text-center ${{ ok: "text-st-up", warn: "text-st-slow", block: "text-st-failed" }[c.level]}`}>
+                  {{ ok: "●", warn: "▲", block: "■" }[c.level]}
+                </span>
+                <span className="sr-only">{{ ok: "Passes:", warn: "Warning:", block: "Blocks:" }[c.level]}</span>
+                <span className="min-w-0 break-words">{c.text}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {review.canUpdate && review.target ? (
+              <button type="button" onClick={() => void apply()} className="min-h-8 rounded-full bg-accent px-4 text-[13px] font-semibold text-on-accent hover:bg-accent-soft">
+                {review.autoOk ? `Update to ${review.target}` : `Update to ${review.target} anyway`}
+              </button>
+            ) : (
+              <span className="text-st-failed">Can&apos;t update from here until what blocks it is fixed.</span>
+            )}
+            {review.canUpdate && !review.autoOk && <span className="text-muted">Auto-update skips this one.</span>}
+          </div>
+        </div>
+      )}
     </li>
   );
 }
