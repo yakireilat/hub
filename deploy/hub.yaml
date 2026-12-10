@@ -5,7 +5,7 @@
 nodes:
   # node-exporter runs in Docker, so it reports the container's hostname; match it by scrape target.
   # updater: its hub-updater (deploy/updater), which applies updates from the Updates screen.
-  - { id: core-01, instance: "172.19.0.30:9100", docker: "http://docker-proxy:2375", updater: "http://hub-updater:8080" }
+  - { id: core-01, instance: "172.19.0.30:9100", docker: "http://docker-proxy:2375", updater: "http://hub-updater:8080", hide_containers: [max-browser] }
   - { id: niflheim, docker: "http://100.100.101.100:2375", updater: "http://100.100.101.100:8091" }
   - id: bifrost
 

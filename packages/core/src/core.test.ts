@@ -55,6 +55,8 @@ describe("hub.yaml", () => {
     expect(c.services[0]).toMatchObject({ node: "core-01", slow_ms: 1500 });
     expect(c.ui).toEqual({ theme: "dark", density: "comfortable" });
     expect(parseHubConfig("")).toMatchObject({ nodes: [], inbox_rules: [] });
+    expect(parseHubConfig("nodes:\n  - id: a\n").nodes[0]!.hide_containers).toEqual([]);
+    expect(parseHubConfig("nodes:\n  - { id: a, hide_containers: [max-browser] }\n").nodes[0]!.hide_containers).toEqual(["max-browser"]);
   });
 
   it("rejects a bad url", () => {

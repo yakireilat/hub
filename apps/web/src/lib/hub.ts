@@ -479,12 +479,14 @@ function dockerFor(node: string) {
   return n?.docker ? createDocker(n.docker, n.id) : null;
 }
 
-export async function containersPayload(): Promise<ContainersPayload> {
+/** Every container on the nodes; the Containers list leaves out each node's hide_containers, Updates passes all. */
+export async function containersPayload({ all = false } = {}): Promise<ContainersPayload> {
   const nodes = state().config.nodes.filter((n) => n.docker);
   const results = await Promise.allSettled(nodes.map((n) => createDocker(n.docker!, n.id).list()));
   const out: ContainersPayload = { containers: [], errors: [] };
   results.forEach((r, i) => {
-    if (r.status === "fulfilled") out.containers.push(...r.value);
+    const hidden = all ? [] : nodes[i]!.hide_containers;
+    if (r.status === "fulfilled") out.containers.push(...r.value.filter((c) => !hidden.includes(c.name)));
     else out.errors.push({ node: nodes[i]!.id, message: r.reason instanceof Error ? r.reason.message : String(r.reason) });
   });
   return out;
@@ -538,7 +540,7 @@ let checking: Promise<void> | null = null;
 export function checkUpdates(): Promise<void> {
   checking ??= (async () => {
     try {
-      const { containers } = await containersPayload();
+      const { containers } = await containersPayload({ all: true });
       const results: Record<string, CheckResult> = {};
       for (const image of pinnedImages(containers).keys()) {
         try {
@@ -557,7 +559,7 @@ export function checkUpdates(): Promise<void> {
 
 /** The Updates screen: every pinned image on the nodes, with the last check's findings and its preferences. */
 export async function updatesPayload(): Promise<UpdatesPayload> {
-  const { containers, errors } = await containersPayload();
+  const { containers, errors } = await containersPayload({ all: true });
   const { at, results } = lastCheck();
   const prefs = allPrefs();
   const last = lastUpdates();
