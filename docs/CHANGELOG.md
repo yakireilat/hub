@@ -47,3 +47,4 @@
 - Containers screen (g d): every container on nodes with a Docker proxy, problems first, with a live log viewer (filter, pause, errors tinted) and Restart behind a confirm. Each node runs linuxserver/socket-proxy allowing only list, logs and restart; core-01's sits in the hub's compose on a private network, niflheim's listens on its tailnet address. People only: API tokens can't use these endpoints.
 - Updates: Review and Update per image through a hub-updater on each node (pulls, changes the compose tag, restarts, rolls back if unhealthy); Auto applies reviewed non-major updates on Sundays and reports them in the weekly email.
 - Containers: `hide_containers` on a node in hub.yaml leaves those containers out of the Containers list (Updates still tracks their images); core-01 hides max-browser.
+- Sign-in page (auth.mesh.net, in front of Authelia) in the hub's design: deploy/auth/index.html, light and dark; it only redirects to https pages on mesh.net.
