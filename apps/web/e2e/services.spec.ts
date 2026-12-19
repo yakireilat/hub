@@ -77,12 +77,3 @@ test("Node tiles show online state and metrics with words, not colour alone", as
   await expect(core).toContainText("34%");
   await expect(nodes.getByRole("article", { name: /^niflheim\. Offline · seen 3 h ago/ })).toContainText("No metrics");
 });
-
-test("The public status endpoint keeps mesh-dashboard's shape for the landing page", async ({ request }) => {
-  const res = await request.get("/api/public/status");
-  expect(res.ok()).toBe(true);
-  const body = await res.json();
-  expect(Object.keys(body).sort()).toEqual(["nominal", "total", "up"]);
-  expect(typeof body.up).toBe("number");
-  expect(typeof body.nominal).toBe("boolean");
-});

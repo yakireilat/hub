@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 type Choice = "system" | "light" | "dark";
 const ORDER: Choice[] = ["system", "light", "dark"];
@@ -35,7 +35,13 @@ function apply(choice: Choice) {
 export function ThemeToggle() {
   const [choice, setChoice] = useState<Choice>("system");
 
-  useEffect(() => setChoice(stored()), []);
+  // Also puts the theme back on <html>, before paint. If a browser extension edits the page before React starts,
+  // React rebuilds the whole document and drops the attribute the boot script set, which would leave light.
+  useLayoutEffect(() => {
+    const c = stored();
+    setChoice(c);
+    apply(c);
+  }, []);
 
   // Follow the device while the choice is "system".
   useEffect(() => {

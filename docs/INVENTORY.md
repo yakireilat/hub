@@ -65,7 +65,7 @@ proxies to the hard-coded `172.19.0.5:3000`. Each 443 site uses `auth_request` a
 | --- | --- |
 | auth.mesh.net | authelia:9091 |
 | mesh.net | mesh-dashboard:3000 |
-| home.mesh.net | (no proxy_pass found) |
+| home.mesh.net | redirects to hub.mesh.net |
 | status.mesh.net | uptimekuma:3001 |
 | vault.mesh.net | vaultwarden |
 | flow / n8n.mesh.net | n8n:5678 |

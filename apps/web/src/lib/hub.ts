@@ -15,7 +15,6 @@ import {
   createHub,
   mergeServices,
   pick,
-  publicStatus,
   sampleWeek,
   parseHubConfig,
   serviceInputSchema,
@@ -355,13 +354,6 @@ function sampleNodes(): NodesPayload {
       },
     ],
   };
-}
-
-/** The landing page's summary. Public (no sign-in) through nginx, so it says nothing but counts. */
-export async function publicStatusPayload() {
-  const s = state();
-  // monitor.views() is the live list: hub.yaml plus services added here, minus ones removed here.
-  return publicStatus(await s.monitor.latest());
 }
 
 /** The Automations screen: n8n workflows with today's runs, or sample ones until n8n is connected. */
