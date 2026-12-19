@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<!-- nginx's error page for every mesh.net site, installed as both error.html (404) and error-auth.html (50x).
+     It reads the real status from the browser and says what happened; without it, the text covers both.
+     Self-contained; colours are copied from packages/tokens' tokens.css, like index.html next to it. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<title>Page unavailable · Hub</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='114' fill='%231A1C22'/%3E%3Cpath d='M256 116L192 226M256 116L320 226M192 226H320M192 226L128 336M192 226L256 336M320 226L256 336M320 226L384 336M128 336H384' stroke='%23fff' stroke-width='20' stroke-linecap='round'/%3E%3Ccircle cx='320' cy='226' r='34' fill='%230A84FF'/%3E%3C/svg%3E">
+<style>
+:root {
+  --hub-ground: #F2F2F7;
+  --hub-raised: #E9E9EE;
+  --hub-text: #000000;
+  --hub-muted: #6C6C70;
+  --hub-accent: #0062CC;
+  --hub-accent-soft: #004FA3;
+  --hub-on-accent: #FFFFFF;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hub-ground: #000000;
+    --hub-raised: #2C2C2E;
+    --hub-text: #FFFFFF;
+    --hub-muted: #98989F;
+    --hub-accent: #0A84FF;
+    --hub-accent-soft: #409CFF;
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background: var(--hub-ground);
+  color: var(--hub-text);
+  font: 15px/1.375 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main { width: 100%; max-width: 380px; }
+
+header { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 24px; }
+.logo {
+  width: 64px; height: 64px; margin-bottom: 16px;
+  display: grid; place-items: center;
+  border-radius: 22%;
+  background: linear-gradient(#2A2D35, #0E0F13);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+#what { margin-top: 4px; color: var(--hub-muted); overflow-wrap: anywhere; }
+
+.actions { display: flex; flex-direction: column; gap: 10px; }
+.actions > * {
+  min-height: 44px; padding: 0 16px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px;
+  background: var(--hub-raised); color: var(--hub-accent);
+  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.actions > :first-child { background: var(--hub-accent); color: var(--hub-on-accent); }
+.actions > :first-child:hover { background: var(--hub-accent-soft); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--hub-accent) 55%, transparent); outline-offset: 1px; }
+
+footer { margin-top: 16px; text-align: center; font-size: 13px; color: var(--hub-muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 512 512" width="54" height="54"><path d="M256 86L180 218 M256 86L332 218 M180 218L332 218 M180 218L104 350 M180 218L256 350 M332 218L256 350 M332 218L408 350 M104 350L256 350 M256 350L408 350" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="17" stroke-linecap="round"/><g fill="#fff"><circle cx="256" cy="86" r="23"/><circle cx="180" cy="218" r="23"/><circle cx="104" cy="350" r="23"/><circle cx="256" cy="350" r="23"/><circle cx="408" cy="350" r="23"/></g><circle cx="332" cy="218" r="30" fill="#0A84FF" stroke="#fff" stroke-width="10"/></svg>
+    </span>
+    <h1 id="title">This page isn’t available</h1>
+    <p id="what">It may not exist, or the app behind it may be down.</p>
+  </header>
+  <div class="actions" id="actions">
+    <a id="hub" href="https://hub.mesh.net/">Open the Hub</a>
+    <button id="again" type="button" hidden>Try again</button>
+  </div>
+  <footer id="code" hidden></footer>
+</main>
+
+<script>
+{ // a block with const: a global `var status` would be window.status, a string
+const nav = performance.getEntriesByType('navigation')[0];
+const status = (nav && nav.responseStatus) || 0;
+const host = location.hostname;
+const hub = document.getElementById('hub');
+const again = document.getElementById('again');
+
+function say(title, what) {
+  document.getElementById('title').textContent = title;
+  document.getElementById('what').textContent = what;
+  document.title = title + ' · Hub';
+}
+
+if (status === 404) {
+  say('Page not found', 'There’s nothing at this address on ' + host + '.');
+} else if (status === 500 || (status > 500 && host === 'auth.mesh.net')) {
+  // nginx answers 500 itself only when its sign-in check gets no usable answer from Authelia.
+  say('Can’t check your sign-in', 'Authelia isn’t answering, so nothing behind it opens. It may be restarting.');
+} else if (status > 500) {
+  say(host + ' isn’t responding', 'The app may be down or restarting. Wait a moment, then try again.');
+}
+
+if (status !== 404) {
+  // Trying again comes first, unless the page really isn't there.
+  again.hidden = false;
+  document.getElementById('actions').prepend(again);
+  again.addEventListener('click', function () { location.reload(); });
+  hub.hidden = host === 'hub.mesh.net';
+}
+if (status >= 400) {
+  const code = document.getElementById('code');
+  code.textContent = 'Error ' + status;
+  code.hidden = false;
+}
+}
+</script>
+</body>
+</html>
