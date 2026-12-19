@@ -18,6 +18,9 @@ export const color = {
     accent: "#0A84FF",
     accentSoft: "#409CFF",
     onAccent: "#FFFFFF",
+    /** The mascot's hood: its left half, and the lit right half. */
+    hood: "#636366",
+    hoodLit: "#8E8E93",
   },
   light: {
     ground: "#F2F2F7",
@@ -33,6 +36,8 @@ export const color = {
     accent: "#0062CC",
     accentSoft: "#004FA3",
     onAccent: "#FFFFFF",
+    hood: "#2C2C2E",
+    hoodLit: "#48484A",
   },
 } as const;
 

@@ -9,7 +9,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>Sign in · Hub</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='114' fill='%231A1C22'/%3E%3Cpath d='M256 116L192 226M256 116L320 226M192 226H320M192 226L128 336M192 226L256 336M320 226L256 336M320 226L384 336M128 336H384' stroke='%23fff' stroke-width='20' stroke-linecap='round'/%3E%3Ccircle cx='320' cy='226' r='34' fill='%230A84FF'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='16 16 208 208'%3E%3Cg fill='none' stroke='%230A84FF' stroke-width='20' stroke-linejoin='round'%3E%3Cpath id='l' d='M106 108L36 98V70L110 28M106 132L36 142V170L110 212'/%3E%3Cuse href='%23l' transform='matrix(-1 0 0 1 240 0)'/%3E%3C/g%3E%3Cpath fill-rule='evenodd' d='M120 76L158 99V141L120 164L82 141V99ZM120 102A18 18 0 1 0 120.1 102Z' fill='%230A84FF'/%3E%3C/svg%3E">
 <style>
 :root {
   --hub-ground: #F2F2F7;
@@ -21,6 +21,8 @@
   --hub-accent: #0062CC;
   --hub-accent-soft: #004FA3;
   --hub-on-accent: #FFFFFF;
+  --hub-hood: #2C2C2E;
+  --hub-hood-lit: #48484A;
   --hub-failed: #D70015;
   color-scheme: light;
 }
@@ -34,6 +36,8 @@
     --hub-muted: #98989F;
     --hub-accent: #0A84FF;
     --hub-accent-soft: #409CFF;
+    --hub-hood: #636366;
+    --hub-hood-lit: #8E8E93;
     --hub-failed: #FF453A;
     color-scheme: dark;
   }
@@ -57,13 +61,12 @@ body {
 main { width: 100%; max-width: 380px; }
 
 header { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 24px; }
-.logo {
-  width: 64px; height: 64px; margin-bottom: 16px;
-  display: grid; place-items: center;
-  border-radius: 22%;
-  background: linear-gradient(#2A2D35, #0E0F13);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 3px rgba(0, 0, 0, 0.2);
-}
+.mascot { width: 136px; height: auto; margin-bottom: 16px; fill: var(--hub-hood); }
+.mascot .lit { fill: var(--hub-hood-lit); transform: matrix(-1, 0, 0, 1, 240, 0); }
+.mascot .void { fill: #111113; }
+.mascot .spider { fill: none; stroke: #0A84FF; stroke-width: 13; stroke-linejoin: round; }
+.mascot .hand { stroke: var(--hub-ground); stroke-width: 7; stroke-linejoin: round; paint-order: stroke; }
+.mascot .cuts { fill: none; stroke: var(--hub-ground); stroke-width: 2.4; }
 h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
 #where { margin-top: 4px; color: var(--hub-muted); overflow-wrap: anywhere; }
 
@@ -95,9 +98,18 @@ footer { margin-top: 16px; text-align: center; font-size: 13px; color: var(--hub
 <body>
 <main>
   <header>
-    <span class="logo" aria-hidden="true">
-      <svg viewBox="0 0 512 512" width="54" height="54"><path d="M256 86L180 218 M256 86L332 218 M180 218L332 218 M180 218L104 350 M180 218L256 350 M332 218L256 350 M332 218L408 350 M104 350L256 350 M256 350L408 350" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="17" stroke-linecap="round"/><g fill="#fff"><circle cx="256" cy="86" r="23"/><circle cx="180" cy="218" r="23"/><circle cx="104" cy="350" r="23"/><circle cx="256" cy="350" r="23"/><circle cx="408" cy="350" r="23"/></g><circle cx="332" cy="218" r="30" fill="#0A84FF" stroke="#fff" stroke-width="10"/></svg>
-    </span>
+    <!-- The mascot, the same drawing as the hub's icons. Each half is drawn once and mirrored in the lit grey. -->
+    <svg class="mascot" viewBox="10 8 220 224" aria-hidden="true">
+      <path id="m-side" d="M45 146L55 152L72 196L34 158Q32 150 45 146ZM30 158L62 206L14 172ZM82 206L58 214L84 225Z"/><use href="#m-side" class="lit"/>
+      <path id="m-hood" d="M120 12C97 12 83 25 76 46L50 124C46 136 47 142 56 147L120 184Z"/><use href="#m-hood" class="lit"/>
+      <path class="void" d="M120 38C111 38 106 43 98 49L88 57C82 62 80 68 78 77L72 108L58 134C56 138 57 140 60 142L120 174L180 142C183 140 184 138 182 134L168 108L162 77C160 68 158 62 152 57L142 49C134 43 129 38 120 38ZM118.5 12H121.5V39H118.5Z"/>
+      <path id="m-jaw" d="M76 111L84 116L88 128L110 146L120 141V150L108 156L80 134Z"/><use href="#m-jaw" class="lit"/>
+      <g transform="translate(76.8 46.8) scale(.36)">
+        <g class="spider"><path id="m-legs" d="M104 112L38 100V72L111 30M108 100L74 86L112 63M104 128L38 140V168L111 210M108 140L74 154L112 177"/><use href="#m-legs" transform="matrix(-1 0 0 1 240 0)"/></g>
+        <path fill="#0A84FF" fill-rule="evenodd" d="M120 84L148 102V138L120 156L92 138V102ZM120 103A11 11 0 0 0 113.5 123L110 140H130L126.5 123A11 11 0 0 0 120 103Z"/>
+      </g>
+      <g id="m-hand"><path class="hand" d="M118.5 139C113.5 139 111.5 143 111 148L106.5 187H118.5ZM108 155C104 154 102.3 157 101.3 161L94 190L103.5 187.5ZM103.3 190.5L93 193L88 209L94 222L108 230L118.5 219V190.5Z"/><path class="cuts" d="M108 157L120 160M106 172L120 175M97 173L107 170.5M88 207L120 212"/></g><use href="#m-hand" class="lit"/>
+    </svg>
     <h1>Sign in</h1>
     <p id="where"></p>
   </header>

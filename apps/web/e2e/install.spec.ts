@@ -17,6 +17,20 @@ test("the hub is installable: manifest, icons, iPhone tags", async ({ page, requ
   }
 });
 
+test("the mascot is the menu's logo and the tab icon, in light and dark", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", "/icons/icon.svg");
+  test.skip(isMobile, "Phones have the tab bar, not the menu");
+  const hood = page.getByRole("navigation", { name: "Main" }).locator("svg[data-logo] path").first();
+  await expect(hood).toBeVisible();
+  const colours = [];
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+    colours.push(await hood.evaluate((el) => getComputedStyle(el).fill));
+  }
+  expect(colours).toEqual(["rgb(44, 44, 46)", "rgb(99, 99, 102)"]);
+});
+
 test("off the tailnet, the installed app says so instead of a browser error", async ({ page, context, isMobile }) => {
   test.skip(isMobile, "Service worker behaviour is the same on phones; once is enough");
   await page.goto("/");

@@ -19,17 +19,19 @@ export function Icon({ name, size = 20, className }: { name: keyof typeof PATHS 
   );
 }
 
-/** The hub's mark: a triangular lattice of six nodes, the hub in blue (same drawing as the app icon). */
+/** The mascot's small form: the hood, with the spider for a face. The app icon is the same drawing
+ * (scripts/icons.mjs), and the whole figure is on the sign-in and error pages (deploy/auth). */
 export function Logo({ size = 32 }: { size?: number }) {
   return (
-    <span
-      aria-hidden="true"
-      className="flex flex-none items-center justify-center rounded-[22%] bg-gradient-to-b from-[#2A2D35] to-[#0E0F13] shadow-sm ring-1 ring-white/10"
-      style={{ width: size, height: size }}
-    >
-      <svg viewBox="0 0 512 512" width={size * 0.84} height={size * 0.84}>
-        <path d="M256 86L180 218 M256 86L332 218 M180 218L332 218 M180 218L104 350 M180 218L256 350 M332 218L256 350 M332 218L408 350 M104 350L256 350 M256 350L408 350" fill="none" stroke="#fff" strokeOpacity="0.9" strokeWidth="17" strokeLinecap="round"/><circle cx="256" cy="86" r="23" fill="#fff"/><circle cx="180" cy="218" r="23" fill="#fff"/><circle cx="104" cy="350" r="23" fill="#fff"/><circle cx="256" cy="350" r="23" fill="#fff"/><circle cx="408" cy="350" r="23" fill="#fff"/><circle cx="332" cy="218" r="30" fill="#0A84FF" stroke="#fff" strokeWidth="10"/>
-      </svg>
-    </span>
+    <svg aria-hidden="true" data-logo viewBox="34 12 172 172" width={size} height={size} className="flex-none">
+      <path d="M120 12C97 12 83 25 76 46L50 124C46 136 47 142 56 147L120 184Z" fill="var(--hub-hood)" />
+      <path d="M120 12C97 12 83 25 76 46L50 124C46 136 47 142 56 147L120 184Z" fill="var(--hub-hood-lit)" transform="matrix(-1 0 0 1 240 0)" />
+      <path d="M120 38C111 38 106 43 98 49L88 57C82 62 80 68 78 77L72 108L58 134C56 138 57 140 60 142L120 174L180 142C183 140 184 138 182 134L168 108L162 77C160 68 158 62 152 57L142 49C134 43 129 38 120 38Z" fill="#111113" />
+      <g transform="translate(73.2 52.2) scale(.39)" fill="none" stroke="#0A84FF" strokeWidth="20" strokeLinejoin="round">
+        <path d="M106 108L36 98V70L110 28M106 132L36 142V170L110 212" />
+        <path d="M106 108L36 98V70L110 28M106 132L36 142V170L110 212" transform="matrix(-1 0 0 1 240 0)" />
+        <path fillRule="evenodd" d="M120 76L158 99V141L120 164L82 141V99ZM120 102A18 18 0 1 0 120.1 102Z" fill="#0A84FF" stroke="none" />
+      </g>
+    </svg>
   );
 }

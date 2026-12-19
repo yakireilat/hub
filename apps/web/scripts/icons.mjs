@@ -7,20 +7,26 @@ import { chromium } from "@playwright/test";
 const out = path.join(import.meta.dirname, "../public/icons");
 mkdirSync(out, { recursive: true });
 
-// The mesh mark: a triangular lattice of six nodes, the hub in blue. Keep in sync with Logo in
-// src/components/shell/icons.tsx.
-const MARK = `<path d="M256 86L180 218 M256 86L332 218 M180 218L332 218 M180 218L104 350 M180 218L256 350 M332 218L256 350 M332 218L408 350 M104 350L256 350 M256 350L408 350" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="17" stroke-linecap="round"/><circle cx="256" cy="86" r="23" fill="#fff"/><circle cx="180" cy="218" r="23" fill="#fff"/><circle cx="104" cy="350" r="23" fill="#fff"/><circle cx="256" cy="350" r="23" fill="#fff"/><circle cx="408" cy="350" r="23" fill="#fff"/><circle cx="332" cy="218" r="30" fill="#0A84FF" stroke="#fff" stroke-width="10"/>`;
+// The mascot: a hood with the spider for a face, on a 240 grid. Keep in sync with Logo in
+// src/components/shell/icons.tsx and the two pages in deploy/auth.
+const mirrored = (path) => `${path}<g transform="matrix(-1 0 0 1 240 0)">${path}</g>`;
+const HALF = "M120 12C97 12 83 25 76 46L50 124C46 136 47 142 56 147L120 184Z";
+const MARK = `<path d="${HALF}" fill="#636366"/><path d="${HALF}" fill="#8E8E93" transform="matrix(-1 0 0 1 240 0)"/><path d="M120 38C111 38 106 43 98 49L88 57C82 62 80 68 78 77L72 108L58 134C56 138 57 140 60 142L120 174L180 142C183 140 184 138 182 134L168 108L162 77C160 68 158 62 152 57L142 49C134 43 129 38 120 38Z" fill="#111113"/><path d="M120 12V39" stroke="#111113" stroke-width="3"/><g transform="translate(67.2 46.2) scale(.44)"><g fill="none" stroke="#0A84FF" stroke-width="13" stroke-linejoin="round">${mirrored('<path d="M104 112L38 100V72L111 30M108 100L74 86L112 63M104 128L38 140V168L111 210M108 140L74 154L112 177"/>')}</g><path fill-rule="evenodd" d="M120 84L148 102V138L120 156L92 138V102ZM120 103A11 11 0 0 0 113.5 123L110 140H130L126.5 123A11 11 0 0 0 120 103Z" fill="#0A84FF"/></g>`;
 
-/** The mark on a graphite tile. `full` fills the square and shrinks the mark into the safe zone (iOS and
+/** The mascot on a graphite tile. `full` fills the square and shrinks it into the safe zone (iOS and
  * maskable icons crop corners themselves). */
-const svg = (full) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+const tile = (full) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2D35"/><stop offset="1" stop-color="#0E0F13"/></linearGradient></defs>
   <rect width="512" height="512" rx="${full ? 0 : 114}" fill="url(#g)"/>
   ${full ? "" : '<rect x="1" y="1" width="510" height="510" rx="113" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/>'}
-  <g transform="translate(256 256) scale(${full ? 0.72 : 0.84}) translate(-256 -256)">${MARK}</g>
+  <g transform="translate(256 256) scale(${full ? 1.85 : 2.15}) translate(-120 -98)">${MARK}</g>
 </svg>`;
 
-writeFileSync(path.join(out, "icon.svg"), svg(false));
+/** The browser tab's icon: only the spider, without its inner legs, so it still reads at 16 px. */
+const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 16 208 208"><g fill="none" stroke="#0A84FF" stroke-width="20" stroke-linejoin="round">${mirrored('<path d="M106 108L36 98V70L110 28M106 132L36 142V170L110 212"/>')}</g><path fill-rule="evenodd" d="M120 76L158 99V141L120 164L82 141V99ZM120 102A18 18 0 1 0 120.1 102Z" fill="#0A84FF"/></svg>
+`;
+
+writeFileSync(path.join(out, "icon.svg"), favicon);
 const browser = await chromium.launch();
 const page = await browser.newPage();
 for (const [name, size, full] of [
@@ -30,7 +36,7 @@ for (const [name, size, full] of [
   ["apple-touch-icon.png", 180, true],
 ]) {
   await page.setViewportSize({ width: size, height: size });
-  await page.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block;width:${size}px;height:${size}px}</style>${svg(full)}`);
+  await page.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block;width:${size}px;height:${size}px}</style>${tile(full)}`);
   await page.screenshot({ path: path.join(out, name), omitBackground: true });
 }
 await browser.close();

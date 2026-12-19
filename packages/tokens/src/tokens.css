@@ -15,6 +15,8 @@
   --hub-accent: #0062CC;
   --hub-accent-soft: #004FA3;
   --hub-on-accent: #FFFFFF;
+  --hub-hood: #2C2C2E;
+  --hub-hood-lit: #48484A;
   --hub-up: #248A3D;
   --hub-slow: #B25000;
   --hub-failed: #D70015;
@@ -36,6 +38,8 @@
   --hub-accent: #0A84FF;
   --hub-accent-soft: #409CFF;
   --hub-on-accent: #FFFFFF;
+  --hub-hood: #636366;
+  --hub-hood-lit: #8E8E93;
   --hub-up: #30D158;
   --hub-slow: #FF9F0A;
   --hub-failed: #FF453A;
