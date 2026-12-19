@@ -74,7 +74,6 @@ proxies to the hard-coded `172.19.0.5:3000`. Each 443 site uses `auth_request` a
 | sync.mesh.net | syncthing:8384 |
 | dev / code.mesh.net | code-server:8080 |
 | source / git.mesh.net | gitea:3000 |
-| luma.mesh.net | bifrost `100.100.101.10:8000` |
 | media.mesh.net | niflheim :8096 (Jellyfin), no forward-auth |
 | request.mesh.net | niflheim :5055, no forward-auth |
 | sonarr / radarr / prowlarr / torrent / bazarr / dozzle | niflheim :8989 / 7878 / 9696 / 8082 / 6767 / 8085 |
@@ -92,7 +91,7 @@ TLS: one **mkcert** wildcard `*.mesh.net` + `mesh.net`, valid until 2028-11-23. 
 
 ## Netdata
 - One standalone agent on core-01. Its node list shows only `core-01`, with no streaming children and no `stream.conf` set.
-  The other nodes (bifrost, niflheim, odin) were offline on the tailnet when this was taken.
+  The other nodes (niflheim, odin, and bifrost, which left the mesh on 2026-12-19) were offline on the tailnet when this was taken.
 
 ## Conflicts with the plan
 1. **Arch: core-01 is x86_64, not ARM64.** The rules "every image linux/arm64" and "build on `ubuntu-24.04-arm` runners" are

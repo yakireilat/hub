@@ -50,3 +50,4 @@
 - Sign-in page (auth.mesh.net, in front of Authelia) in the hub's design: deploy/auth/index.html, light and dark; it only redirects to https pages on mesh.net.
 - Error pages of every mesh.net site in the hub's design (deploy/auth/error.html, installed as error.html and error-auth.html): they say whether the page, the app or Authelia is missing.
 - A mascot for the Mesh: a hooded figure with a spider for a face. Hood and spider are the menu's logo and the app icon, the spider alone is the tab icon, and the whole figure is on the sign-in and error pages.
+- bifrost left the mesh: its node and the Luma service are gone from hub.yaml, the demo and the inventory.

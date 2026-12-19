@@ -7,7 +7,6 @@ nodes:
   # updater: its hub-updater (deploy/updater), which applies updates from the Updates screen.
   - { id: core-01, instance: "172.19.0.30:9100", docker: "http://docker-proxy:2375", updater: "http://hub-updater:8080", hide_containers: [max-browser] }
   - { id: niflheim, docker: "http://100.100.101.100:2375", updater: "http://100.100.101.100:8091" }
-  - id: bifrost
 
 # node-exporter metrics for the node tiles (CPU, RAM, disk, temperature). Nodes match by hostname;
 # set `instance:` on a node when its exporter's instance label doesn't contain the hostname.
@@ -40,8 +39,6 @@ services:
   - { name: Jellystat, node: niflheim, url: https://stats.mesh.net, health: http://100.100.101.100:3000/auth/isConfigured }
   - { name: BookOrbit, node: niflheim, url: https://books.mesh.net, health: http://100.100.101.100:3010/api/v1/health }
   - { name: FlareSolverr, node: niflheim, url: "http://100.100.101.100:8191", health: "http://100.100.101.100:8191/health" }
-  # bifrost
-  - { name: Luma, node: bifrost, url: https://luma.mesh.net, health: http://100.100.101.10:8000/ }
 
 inbox_rules:
   # A core-01 service down needs you; the other nodes are often off on purpose, so they stay FYI.
