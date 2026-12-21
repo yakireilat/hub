@@ -53,3 +53,4 @@
 - bifrost left the mesh: its node and the Luma service are gone from hub.yaml, the demo and the inventory.
 - The chosen theme no longer falls back to light on some reloads: a browser extension editing the page early made React rebuild the document and drop the theme; it is put back before paint.
 - home.mesh.net redirects to the hub and its landing page is gone, with /api/public/status, which only that page used. Addresses that don't exist under mesh.net now show the hub's error page.
+- Inbox: Acknowledge. An item you know about moves from Needs action to FYI, marked, and off Today; a new failure needs you again (a service: once it was up in between). Also in the palette and as the API actions acknowledge / unacknowledge.

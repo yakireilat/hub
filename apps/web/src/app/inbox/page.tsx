@@ -56,6 +56,16 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
           </button>
         ) : (
           <>
+            {(entry.acknowledgedAt || item.route === "needs_action") && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => run(() => client.act(item.id, entry.acknowledgedAt ? "unacknowledge" : "acknowledge"))}
+                className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
+              >
+                {entry.acknowledgedAt ? "Back to Needs action" : "Acknowledge"}
+              </button>
+            )}
             <button
               type="button"
               disabled={pending}
@@ -88,13 +98,21 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
           Why it&apos;s here
         </h3>
         {entry.snoozedUntil && <p className="text-sm">◌ Snoozed until {when(entry.snoozedUntil)}.</p>}
+        {entry.acknowledgedAt && (
+          <p className="text-sm">
+            ✓ Acknowledged {when(entry.acknowledgedAt)}, so it moved to FYI.
+            {item.kind !== "invite" && " If it fails again, it needs you again."}
+          </p>
+        )}
         {entry.rule ? (
           <p className="font-mono text-[13px] text-fg-soft">{entry.rule}</p>
         ) : (
-          <p className="text-sm text-muted">
-            No rule in hub.yaml matched, so it stays where {sourceName(item.source)} puts it
-            {entry.snoozedUntil ? "" : `: ${DEFAULT_ROUTE[item.route]}`}.
-          </p>
+          !entry.acknowledgedAt && (
+            <p className="text-sm text-muted">
+              No rule in hub.yaml matched, so it stays where {sourceName(item.source)} puts it
+              {entry.snoozedUntil ? "" : `: ${DEFAULT_ROUTE[item.route]}`}.
+            </p>
+          )
         )}
       </section>
     </aside>
@@ -201,7 +219,10 @@ export default function InboxPage() {
                 className={`block w-full rounded-[12px] px-3 text-left ${current?.item.id === e.item.id ? "bg-accent/12" : "hover:bg-surface"}`}
               >
                 {/* Actions live in the detail pane: no buttons inside this button. */}
-                <Item item={{ ...e.item, actions: [] }} variant="row" />
+                <Item
+                  item={{ ...e.item, actions: [], context: e.acknowledgedAt ? `Acknowledged · ${e.item.context}` : e.item.context }}
+                  variant="row"
+                />
               </button>
             ))
           )}

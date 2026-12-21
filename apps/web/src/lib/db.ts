@@ -9,6 +9,9 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;
 const WORST = ["up", "slow", "failed"] as const;
+/** A service keeps its item id, so an acknowledgement ends once it was up again: the next outage needs you anew. */
+const ACK_LAPSED = `(item_id LIKE 'checks:%' AND EXISTS (
+  SELECT 1 FROM checks WHERE service_id = substr(item_id, 8) AND checks.at > acks.at AND status = 'up'))`;
 
 export type TokenRow = TokenView & { secretHash: string };
 
@@ -32,6 +35,7 @@ const MIGRATIONS = [
      at INTEGER NOT NULL, token_id TEXT NOT NULL, token_name TEXT NOT NULL, method TEXT NOT NULL,
      path TEXT NOT NULL, access TEXT NOT NULL, result TEXT NOT NULL, status INTEGER NOT NULL);
    CREATE INDEX api_audit_by_time ON api_audit (at)`,
+  `CREATE TABLE acks (item_id TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
 ];
 
 export interface HubDb extends CheckStore {
@@ -48,6 +52,10 @@ export interface HubDb extends CheckStore {
   snoozes(now: number): Map<string, number>;
   snooze(itemId: string, until: number): void;
   unsnooze(itemId: string): void;
+  /** Inbox item id → acknowledged at (epoch ms). */
+  acks(): Map<string, number>;
+  acknowledge(itemId: string): void;
+  unacknowledge(itemId: string): void;
   /** Small key/value settings, e.g. the Google refresh token. */
   getSetting(key: string): string | null;
   setSetting(key: string, value: string | null): void;
@@ -197,6 +205,9 @@ export function openDb(file = path.join(process.env.HUB_DATA_DIR ?? "./data", "h
       return out.sort((a, b) => b.start - a.start);
     },
     prune(before) {
+      // Before the checks go: they say which acknowledgements are over.
+      db.exec(`DELETE FROM acks WHERE ${ACK_LAPSED}`);
+      db.prepare("DELETE FROM acks WHERE item_id NOT LIKE 'checks:%' AND at < ?").run(Date.now() - 90 * DAY);
       db.prepare("DELETE FROM checks WHERE at < ?").run(before);
       db.prepare("DELETE FROM snoozes WHERE until < ?").run(Date.now());
     },
@@ -206,9 +217,21 @@ export function openDb(file = path.join(process.env.HUB_DATA_DIR ?? "./data", "h
     },
     snooze(itemId, until) {
       db.prepare("INSERT INTO snoozes (item_id, until) VALUES (?, ?) ON CONFLICT (item_id) DO UPDATE SET until = excluded.until").run(itemId, until);
+      db.prepare("DELETE FROM acks WHERE item_id = ?").run(itemId); // "remind me later" replaces "I know"
     },
     unsnooze(itemId) {
       db.prepare("DELETE FROM snoozes WHERE item_id = ?").run(itemId);
+    },
+    acks() {
+      const rows = db.prepare(`SELECT item_id, at FROM acks WHERE NOT ${ACK_LAPSED}`).all() as { item_id: string; at: number }[];
+      return new Map(rows.map((r) => [r.item_id, r.at]));
+    },
+    acknowledge(itemId) {
+      db.prepare("INSERT INTO acks (item_id, at) VALUES (?, ?) ON CONFLICT (item_id) DO UPDATE SET at = excluded.at").run(itemId, Date.now());
+      db.prepare("DELETE FROM snoozes WHERE item_id = ?").run(itemId);
+    },
+    unacknowledge(itemId) {
+      db.prepare("DELETE FROM acks WHERE item_id = ?").run(itemId);
     },
     getSetting(key) {
       const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;

@@ -61,6 +61,38 @@ describe("hub.db", () => {
     expect(db.snoozes(0)).toEqual(new Map([["checks:gitea", 1_000]]));
   });
 
+  it("keeps an acknowledgement through the outage, and ends it once the service was up again", () => {
+    const db = openDb(":memory:");
+    const t = Date.now();
+    const check = (id: string, inMs: number, status: "up" | "slow" | "failed") => db.record([{ id, at: t + inMs, status, ms: 1 }]);
+    check("gitea", -2_000, "up");
+    check("gitea", -1_000, "failed");
+    db.acknowledge("checks:gitea");
+    db.acknowledge("n8n:exec:105");
+    check("gitea", 60_000, "failed");
+    check("gitea", 120_000, "slow");
+    check("other", 120_000, "up");
+    expect([...db.acks().keys()]).toEqual(["checks:gitea", "n8n:exec:105"]);
+
+    check("gitea", 180_000, "up");
+    check("gitea", 240_000, "failed"); // a new outage
+    expect([...db.acks().keys()]).toEqual(["n8n:exec:105"]);
+    db.prune(t + 200_000); // still over once the check that ended it is gone
+    expect([...db.acks().keys()]).toEqual(["n8n:exec:105"]);
+  });
+
+  it("acknowledging replaces a snooze and the other way round", () => {
+    const db = openDb(":memory:");
+    db.snooze("n8n:exec:105", 5_000);
+    db.acknowledge("n8n:exec:105");
+    expect([db.snoozes(0).size, db.acks().size]).toEqual([0, 1]);
+    db.snooze("n8n:exec:105", 5_000);
+    expect([db.snoozes(0).size, db.acks().size]).toEqual([1, 0]);
+    db.acknowledge("n8n:exec:105");
+    db.unacknowledge("n8n:exec:105");
+    expect([db.snoozes(0).size, db.acks().size]).toEqual([0, 0]);
+  });
+
   it("keeps check history per service and prunes old results", () => {
     const db = openDb(":memory:");
     db.record([

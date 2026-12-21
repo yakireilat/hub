@@ -32,3 +32,31 @@ test("Inbox: snoozing moves an item out of Needs action (and off Today) until it
   await page.getByRole("tab", { name: /Needs action/ }).click();
   await expect(page.getByRole("button", { name: /^Dentist check-up/ })).toBeVisible();
 });
+
+test("Inbox: acknowledging moves an item to FYI, off Today, and back", async ({ page }) => {
+  await page.goto("/inbox");
+  const invite = page.getByRole("button", { name: /^Dentist check-up/ });
+  const detail = page.getByRole("complementary", { name: "Item detail" });
+  await invite.click();
+  await detail.getByRole("button", { name: "Acknowledge" }).click();
+  await expect(invite).toHaveCount(0);
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
+  await expect(page.locator('[data-item-id="calendar:dentist"]')).toHaveCount(0);
+
+  await page.goto("/inbox");
+  await page.getByRole("tab", { name: /FYI/ }).click();
+  await expect(invite).toContainText("Acknowledged");
+  await invite.click();
+  await expect(detail).toContainText("Acknowledged today");
+  await expect(detail).not.toContainText("so it stays where");
+  // It fits: no sideways scrolling on a phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // Leaves things as they were for the other specs.
+  await detail.getByRole("button", { name: "Back to Needs action" }).click();
+  await expect(invite).toHaveCount(0);
+  await page.getByRole("tab", { name: /Needs action/ }).click();
+  await expect(invite).toBeVisible();
+});

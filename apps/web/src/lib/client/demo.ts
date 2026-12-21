@@ -1,6 +1,8 @@
 import { createMonitor, detectService } from "@hub/adapter-checks";
 import { createMockAdapters } from "@hub/adapter-mock";
 import {
+  ackAction,
+  applyAcks,
   applySnoozes,
   buildInbox,
   createHub,
@@ -81,7 +83,13 @@ export function createDemoClient(): HubClient {
   });
   const mocks = createMockAdapters().filter((m) => m.id !== "checks");
   const snoozes = new Map<string, number>();
-  const hub = createHub([...mocks, monitor.adapter], [], (items) => applySnoozes(items, snoozes, Date.now()));
+  const acks = new Map<string, number>();
+  const hub = createHub(
+    [...mocks, monitor.adapter],
+    [],
+    (items) => applyAcks(applySnoozes(items, snoozes, Date.now()), acks),
+    ackAction({ acknowledge: (id) => acks.set(id, Date.now()), unacknowledge: (id) => acks.delete(id) }),
+  );
   const nodes = ["core-01", "niflheim"];
   const run = (id: string, status: "success" | "error", minsAgo: number, ms: number) => ({
     id,
@@ -132,6 +140,7 @@ export function createDemoClient(): HubClient {
     calendarConnectHref: null,
     async snooze(itemId, until) {
       snoozes.set(itemId, until);
+      acks.delete(itemId);
       return { ok: true, message: "Snoozed" };
     },
     async unsnooze(itemId) {

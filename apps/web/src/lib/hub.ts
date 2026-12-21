@@ -27,6 +27,8 @@ import {
   type UpdatePrefs,
   type UpdateReview,
   type UpdatesPayload,
+  ackAction,
+  applyAcks,
   applySnoozes,
   buildInbox,
   type InboxPayload,
@@ -116,7 +118,8 @@ function state(): State {
   const hub = createHub(
     [...mocks.filter((m) => !replaced.has(m.id)), checks, calendarAdapter, ...(n8n ? [n8n] : [])],
     config.inbox_rules,
-    (items) => applySnoozes(items, db.snoozes(Date.now()), Date.now()),
+    (items) => applyAcks(applySnoozes(items, db.snoozes(Date.now()), Date.now()), db.acks()),
+    ackAction(db),
   );
   g.__hubState = { hub, config, db, monitor, mockChecks, n8n, calendar };
   return g.__hubState;

@@ -13,10 +13,16 @@ export interface Hub {
 }
 
 /**
- * `overlay` runs after the routing rules on every read; the web app uses it to apply snoozes, so
- * a snoozed item leaves Needs action everywhere (Today, the palette, the Inbox) until it wakes.
+ * `overlay` runs after the routing rules on every read; the web app uses it to apply snoozes and
+ * acknowledgements, so such an item leaves Needs action everywhere (Today, the palette, the Inbox).
+ * `own` answers the actions that are the hub's, not an adapter's (see ackAction).
  */
-export function createHub(adapters: Adapter[], rules: InboxRule[] = [], overlay: (items: Item[]) => Item[] = (x) => x): Hub {
+export function createHub(
+  adapters: Adapter[],
+  rules: InboxRule[] = [],
+  overlay: (items: Item[]) => Item[] = (x) => x,
+  own: (itemId: string, actionId: string) => ActResult | null = () => null,
+): Hub {
   const bySource = new Map(adapters.map((a) => [a.id, a]));
 
   async function items(): Promise<Item[]> {
@@ -44,6 +50,12 @@ export function createHub(adapters: Adapter[], rules: InboxRule[] = [], overlay:
           href: item.href,
         })),
       );
+      const acks: Command[] = all.flatMap((item) => {
+        const [actionId, label] =
+          item.route === "needs_action" ? ["acknowledge", "Acknowledge"] : item.meta?.acknowledgedAt ? ["unacknowledge", "Back to Needs action"] : [];
+        if (!actionId) return [];
+        return [{ id: `${item.id}#${actionId}`, label: `${label}: ${item.title}`, keywords: [item.source, item.kind], scope: "action" as const, action: { itemId: item.id, actionId }, href: item.href }];
+      });
       const fromRecords: Command[] = all
         .filter((i) => i.kind === "note" || i.kind === "event" || i.kind === "invite" || i.kind === "service")
         .map((i) => ({
@@ -53,9 +65,11 @@ export function createHub(adapters: Adapter[], rules: InboxRule[] = [], overlay:
           scope: i.kind === "note" ? "note" : i.kind === "service" ? "service" : "calendar",
           href: i.href,
         }));
-      return [...fromItems, ...fromRecords, ...adapters.flatMap((a) => a.commands?.() ?? [])];
+      return [...fromItems, ...acks, ...fromRecords, ...adapters.flatMap((a) => a.commands?.() ?? [])];
     },
     async act(itemId, actionId, input) {
+      const mine = own(itemId, actionId);
+      if (mine) return mine;
       const source = itemId.split(":")[0] ?? "";
       const adapter = bySource.get(source);
       if (!adapter) return { ok: false, message: `No adapter for "${source}"` };
