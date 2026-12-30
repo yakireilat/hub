@@ -65,3 +65,4 @@
 - niflheim's Docker proxy and hub-updater are reached over the cable between the two machines (10.0.0.2) instead of the tailnet, like Maintainerr.
 - Outage emails: services that go down (or come back) in the same check round share one email, with the machine in its title when they all run on it.
 - Bazarr, Dozzle and FlareSolverr are checked over the cable (10.0.0.2). FlareSolverr has no page to open, so its card has no link any more.
+- Automations: says when each one runs, lists the jobs outside n8n (nightly backups, "Your week", and any machine job that reports through node-exporter), hides archived workflows, and puts what needs a look first and in the Inbox: a missed run, an unpublished edit, or an address that hasn't answered for a day.

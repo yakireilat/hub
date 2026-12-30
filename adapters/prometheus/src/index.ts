@@ -18,6 +18,28 @@ interface Sample {
   value: [number, string];
 }
 
+/** A job on one of the machines that says when it last went well. */
+export interface JobReport {
+  name: string;
+  node: string;
+  /** Epoch ms; 0 when it never did. */
+  okAt: number;
+  everyMs: number;
+}
+
+/**
+ * The jobs that report through node-exporter's textfile folder: each writes `mesh_job_ok_seconds{name="Disk check"}`
+ * after a good run, and `mesh_job_every_seconds` with how often it should run, so a new job shows up by itself. Looks
+ * back 14 days, so one whose report disappears turns late instead of vanishing.
+ */
+export async function jobReports(base: string, fetchFn: typeof fetch = fetch): Promise<JobReport[]> {
+  const newest = (metric: string) => query(base, `max by (name, node) (last_over_time(${metric}[14d]))`, fetchFn);
+  const [ok, every] = await Promise.all([newest("mesh_job_ok_seconds"), newest("mesh_job_every_seconds")]);
+  const key = (s: Sample) => `${s.metric.node} ${s.metric.name}`;
+  const okAt = new Map(ok.map((s) => [key(s), Number(s.value[1]) * 1000]));
+  return every.map((s) => ({ name: s.metric.name ?? "?", node: (s.metric.node ?? "?").toLowerCase(), okAt: okAt.get(key(s)) ?? 0, everyMs: Number(s.value[1]) * 1000 }));
+}
+
 async function query(base: string, q: string, fetchFn: typeof fetch): Promise<Sample[]> {
   const res = await fetchFn(`${base.replace(/\/$/, "")}/api/v1/query?query=${encodeURIComponent(q)}`, {
     signal: AbortSignal.timeout(8_000),

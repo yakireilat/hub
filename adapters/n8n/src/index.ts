@@ -1,9 +1,16 @@
-import type { ActResult, Adapter, AutomationsPayload, Command, Item, RunView, WorkflowView } from "@hub/core";
+import { isLate, type ActResult, type Adapter, type Command, type Item, type RunView, type WorkflowView } from "@hub/core";
+import { insideTargets, schedule, type WorkflowNode } from "./stale";
 
 interface Workflow {
   id: string;
   name: string;
   active: boolean;
+  isArchived?: boolean;
+  updatedAt?: string;
+  /** The saved version, and the one that runs. */
+  versionId?: string;
+  activeVersionId?: string | null;
+  nodes?: WorkflowNode[];
 }
 
 interface Execution {
@@ -56,6 +63,11 @@ export function createN8nClient(opts: { url: string; apiKey: string; fetchFn?: t
       (await paged<Execution>("/executions?includeData=false", (page) => page.some((e) => Date.parse(e.startedAt) < since))).filter(
         (e) => Date.parse(e.startedAt) >= since,
       ),
+    /** When a workflow last ended well, epoch ms; null when n8n no longer has such a run (it keeps about 14 days). */
+    lastSuccess: async (workflowId: string) => {
+      const { data } = await call<{ data: Execution[] }>(`/executions?includeData=false&status=success&limit=1&workflowId=${encodeURIComponent(workflowId)}`);
+      return data[0] ? Date.parse(data[0].startedAt) : null;
+    },
     retry: (executionId: string) => call<unknown>(`/executions/${encodeURIComponent(executionId)}/retry`, { method: "POST" }),
     setActive: (workflowId: string, active: boolean) =>
       call<unknown>(`/workflows/${encodeURIComponent(workflowId)}/${active ? "activate" : "deactivate"}`, { method: "POST" }),
@@ -71,14 +83,30 @@ function runStatus(e: Execution): RunView["status"] {
   return "error"; // error, crashed, failed
 }
 
+const fmtAgo = (ms: number) => (ms < 2 * DAY ? `${Math.round(ms / 3_600_000)} h` : `${Math.round(ms / DAY)} days`);
 const fmtDuration = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`);
+
+/** A sign that a workflow is dated. `key` changes when the problem does, so acknowledging one doesn't hide the next. */
+interface Warning {
+  key: string;
+  label: string;
+  detail: string;
+}
 
 /**
  * The n8n adapter: failed runs from the last day become items that need you (one per workflow,
- * the newest, unless a retry already succeeded); successes collapse into one FYI line.
+ * the newest, unless a retry already succeeded); successes collapse into one FYI line. Active workflows that look
+ * dated need you too: an edit that was never published, no good run for too long, or an address that `gone` says
+ * hasn't answered for a good while.
  */
-export function createN8nAdapter(opts: { client: N8nClient; publicUrl: string; now?: () => number }): Adapter & {
-  automations(): Promise<AutomationsPayload>;
+export function createN8nAdapter(opts: {
+  client: N8nClient;
+  publicUrl: string;
+  now?: () => number;
+  /** Which of these host:port addresses are gone. */
+  gone?: (targets: string[]) => Promise<string[]>;
+}): Adapter & {
+  automations(): Promise<{ workflows: WorkflowView[]; sample: false }>;
   setActive(workflowId: string, active: boolean): Promise<ActResult>;
 } {
   const now = opts.now ?? Date.now;
@@ -88,18 +116,56 @@ export function createN8nAdapter(opts: { client: N8nClient; publicUrl: string; n
 
   function load() {
     if (cache && now() - cache.at < 30_000) return cache.value;
-    const value = Promise.all([opts.client.workflows(), opts.client.executions(now() - DAY)]).then(([workflows, executions]) => ({
-      workflows,
-      executions,
-    }));
+    const value = Promise.all([opts.client.workflows(), opts.client.executions(now() - DAY)]).then(([all, executions]) => {
+      const workflows = all.filter((w) => !w.isArchived);
+      const kept = new Set(workflows.map((w) => w.id));
+      return { workflows, executions: executions.filter((e) => kept.has(e.workflowId)) };
+    });
     cache = { at: now(), value };
     value.catch(() => (cache = undefined));
     return value;
   }
   const invalidate = () => (cache = undefined);
 
+  const okCache = new Map<string, { at: number; ok: number | null }>();
+  async function lastOk(id: string, executions: Execution[]): Promise<number | null> {
+    const today = executions.find((e) => e.workflowId === id && runStatus(e) === "success");
+    if (today) return Date.parse(today.startedAt);
+    const seen = okCache.get(id);
+    if (seen && now() - seen.at < 10 * 60_000) return seen.ok;
+    const ok = await opts.client.lastSuccess(id);
+    okCache.set(id, { at: now(), ok });
+    return ok;
+  }
+
+  /** The first sign that each active workflow is dated, by workflow id. */
+  async function warnings({ workflows, executions }: { workflows: Workflow[]; executions: Execution[] }): Promise<Map<string, Warning>> {
+    const active = workflows.filter((w) => w.active);
+    const targets = new Map(active.map((w) => [w.id, insideTargets(w.nodes ?? [])]));
+    const gone = new Set(await (opts.gone?.([...new Set([...targets.values()].flat())]) ?? []));
+    const out = new Map<string, Warning>();
+    for (const w of active) {
+      const lost = targets.get(w.id)!.filter((t) => gone.has(t));
+      const plan = schedule(w.nodes ?? []);
+      if (w.versionId && w.activeVersionId && w.versionId !== w.activeVersionId) {
+        out.set(w.id, { key: `edit-${w.versionId}`, label: "Unpublished edit", detail: "the last change is saved but doesn't run until it is published in n8n" });
+      } else if (lost.length) {
+        out.set(w.id, { key: `gone-${lost.join("-")}`, label: "Points at something gone", detail: `no answer for a day from ${lost.join(", ")}` });
+      } else if (plan && plan.everyMs <= 7 * DAY) {
+        // Rarer ones than weekly can't be judged: n8n keeps about 14 days of runs. A fresh edit starts the clock again.
+        const ok = await lastOk(w.id, executions);
+        const since = Math.max(ok ?? 0, Date.parse(w.updatedAt ?? "") || 0);
+        if (since && isLate(since, plan.everyMs, now())) {
+          out.set(w.id, { key: `late-${ok ?? "never"}`, label: "Late", detail: ok ? `last good run ${fmtAgo(now() - ok)} ago` : "no good run in n8n's records" });
+        }
+      }
+    }
+    return out;
+  }
+
   async function read(): Promise<Item[]> {
-    const { workflows, executions } = await load();
+    const loaded = await load();
+    const { workflows, executions } = loaded;
     const names = new Map(workflows.map((w) => [w.id, w.name]));
     const retried = new Set(executions.filter((e) => e.retryOf && runStatus(e) === "success").map((e) => String(e.retryOf)));
     const items: Item[] = [];
@@ -122,6 +188,23 @@ export function createN8nAdapter(opts: { client: N8nClient; publicUrl: string; n
         ],
         href: runHref(e),
         meta: { workflow: e.workflowId },
+      });
+    }
+    const byId = new Map(workflows.map((w) => [w.id, w]));
+    for (const [id, w] of await warnings(loaded)) {
+      items.push({
+        id: `n8n:stale:${id}:${w.key}`,
+        source: "n8n",
+        kind: "alert",
+        title: byId.get(id)!.name,
+        context: w.detail,
+        time: byId.get(id)!.updatedAt ?? new Date(now()).toISOString(),
+        status: "slow",
+        statusLabel: w.label,
+        route: "needs_action",
+        actions: [{ id: "open", label: "Open in n8n" }],
+        href: `${pub}/workflow/${id}`,
+        meta: { workflow: id },
       });
     }
     const ok = executions.filter((e) => runStatus(e) === "success").length;
@@ -156,8 +239,10 @@ export function createN8nAdapter(opts: { client: N8nClient; publicUrl: string; n
     }
   }
 
-  async function automations(): Promise<AutomationsPayload> {
-    const { workflows, executions } = await load();
+  async function automations(): Promise<{ workflows: WorkflowView[]; sample: false }> {
+    const loaded = await load();
+    const { workflows, executions } = loaded;
+    const dated = await warnings(loaded);
     const byWf = new Map<string, Execution[]>();
     for (const e of executions) byWf.set(e.workflowId, [...(byWf.get(e.workflowId) ?? []), e]);
     const views: WorkflowView[] = workflows.map((w) => {
@@ -166,6 +251,8 @@ export function createN8nAdapter(opts: { client: N8nClient; publicUrl: string; n
         id: w.id,
         name: w.name,
         active: w.active,
+        when: schedule(w.nodes ?? [])?.when ?? "when called",
+        ...(dated.has(w.id) ? { warning: { label: dated.get(w.id)!.label, detail: dated.get(w.id)!.detail } } : {}),
         recent: runs.slice(0, 5).map((e) => ({
           id: String(e.id),
           status: runStatus(e),

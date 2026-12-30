@@ -111,9 +111,9 @@ export function createDemoClient(): HubClient {
     href: "https://n8n.example.net",
   });
   const demoWorkflows: WorkflowView[] = [
-    { id: "1", name: "Nightly backup → B2", active: true, runsToday: 1, failedToday: 1, href: "https://n8n.example.net", recent: [run("88", "error", 450, 300_000)] },
-    { id: "2", name: "Hub notify", active: true, runsToday: 6, failedToday: 0, href: "https://n8n.example.net", recent: [run("87", "success", 20, 900), run("86", "success", 140, 850)] },
-    { id: "3", name: "Pi-hole daily report", active: false, runsToday: 0, failedToday: 0, href: "https://n8n.example.net", recent: [] },
+    { id: "1", name: "Nightly backup → B2", active: true, when: "daily 03:30", runsToday: 1, failedToday: 1, href: "https://n8n.example.net", recent: [run("88", "error", 450, 300_000)] },
+    { id: "2", name: "Hub notify", active: true, when: "when called", runsToday: 6, failedToday: 0, href: "https://n8n.example.net", recent: [run("87", "success", 20, 900), run("86", "success", 140, 850)] },
+    { id: "3", name: "Pi-hole daily report", active: false, when: "daily 08:00", runsToday: 0, failedToday: 0, href: "https://n8n.example.net", recent: [] },
   ];
 
   function save(input: ServiceInput, id?: string): SaveResult {
@@ -161,7 +161,7 @@ export function createDemoClient(): HubClient {
       return { ok: true, message: "Back in the Inbox" };
     },
     async automations() {
-      return { sample: false, workflows: demoWorkflows.map((w) => ({ ...w, recent: [...w.recent] })) };
+      return { sample: false, jobs: [], workflows: demoWorkflows.map((w) => ({ ...w, recent: [...w.recent] })) };
     },
     async setWorkflowActive(id, active) {
       const w = demoWorkflows.find((x) => x.id === id);

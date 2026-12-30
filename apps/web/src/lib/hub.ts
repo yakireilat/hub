@@ -7,11 +7,12 @@ import { createGoogleCalendar, type GoogleCalendar } from "@hub/adapter-google-c
 import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { createSampleSeerr, createSeerrAdapter, createSeerrClient } from "@hub/adapter-seerr";
-import { nodeMetrics } from "@hub/adapter-prometheus";
+import { jobReports, nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
 import { createDocker, newerTags, pinnedImages, splitImage } from "@hub/adapter-docker";
 import { createAlerts, createOutbox, webhookSender, type LateAlert } from "./alerts";
 import { createBackupAdapter, readNights } from "./backup";
+import { createGone, createJobsAdapter } from "./jobs";
 import { createNotesAdapter } from "./notes";
 import { weekEmail, type UpdateRow, type WeekHealth } from "./updates-email";
 import { hubChecks, readPrefs, updateView, type CheckResult } from "./updates";
@@ -36,6 +37,7 @@ import {
   applySnoozes,
   buildInbox,
   type InboxPayload,
+  type Item,
   type AutomationsPayload,
   type CalendarPayload,
   type NewEventInput,
@@ -63,6 +65,9 @@ export function loadConfig(): HubConfig {
   return parseHubConfig(existsSync(file) ? readFileSync(file, "utf8") : "");
 }
 
+/** hub.db setting: since when each address an n8n workflow calls hasn't answered. */
+const UNANSWERED = "automations.unanswered";
+
 interface State {
   hub: Hub;
   config: HubConfig;
@@ -73,6 +78,8 @@ interface State {
   calendar?: GoogleCalendar;
   /** The real n8n adapter, when N8N_API_KEY is set. */
   n8n?: ReturnType<typeof createN8nAdapter>;
+  backups: Adapter;
+  jobs: ReturnType<typeof createJobsAdapter>;
   /** Media requests: real when SEERR_API_KEY is set, samples on a hub with nothing connected, else none. */
   seerr?: ReturnType<typeof createSeerrAdapter>;
   timer?: ReturnType<typeof setInterval>;
@@ -98,9 +105,15 @@ function state(): State {
   };
   // n8n is real once N8N_API_KEY is set; until then Today keeps the sample runs.
   const apiKey = process.env.N8N_API_KEY;
+  const gone = createGone(
+    { get: () => JSON.parse(db.getSetting(UNANSWERED) ?? "{}") as Record<string, number>, set: (v) => db.setSetting(UNANSWERED, JSON.stringify(v)) },
+    (target) => probe(new URL(`tcp://${target}`), 5_000),
+  );
   const n8n = apiKey
-    ? createN8nAdapter({ client: createN8nClient({ url: config.n8n.url, apiKey }), publicUrl: config.n8n.public_url })
+    ? createN8nAdapter({ client: createN8nClient({ url: config.n8n.url, apiKey }), publicUrl: config.n8n.public_url, gone })
     : undefined;
+  const backups = createBackupAdapter(config.backup);
+  const jobs = createJobsAdapter(async () => (config.prometheus ? jobReports(config.prometheus) : []));
   // Seerr is real once SEERR_API_KEY is set. Sample requests only while n8n is a sample too, so a hub in use never shows them.
   const seerrKey = process.env.SEERR_API_KEY;
   const seerrOpts = {
@@ -142,13 +155,14 @@ function state(): State {
       createNotesAdapter(db),
       ...(n8n ? [n8n] : []),
       ...(seerr ? [seerr] : []),
-      createBackupAdapter(config.backup),
+      backups,
+      jobs,
     ],
     config.inbox_rules,
     (items) => applyAcks(applySnoozes(items, db.snoozes(Date.now()), Date.now()), db.acks()),
     ackAction(db),
   );
-  g.__hubState = { hub, config, db, monitor, mockChecks, n8n, seerr, calendar };
+  g.__hubState = { hub, config, db, monitor, mockChecks, n8n, backups, jobs, seerr, calendar };
   return g.__hubState;
 }
 
@@ -390,15 +404,37 @@ function sampleNodes(): NodesPayload {
   };
 }
 
-/** The Automations screen: n8n workflows with today's runs, or sample ones until n8n is connected. */
+/** "Your week" as a line on the Automations screen. */
+function weekItem(): Item {
+  const sent = hubDb().getSetting(SENT_WEEK);
+  const at = sent ? new Date(`${sent}T08:00:00Z`) : null;
+  return {
+    id: "jobs:week",
+    source: "jobs",
+    kind: "alert",
+    title: "Your week email",
+    context: at ? `last one Sunday ${at.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : "the first one goes out on Sunday",
+    time: (at ?? new Date()).toISOString(),
+    status: at ? "up" : "idle",
+    statusLabel: at ? "On time" : "Waiting",
+    route: "fyi",
+    actions: [],
+    href: "/updates",
+    meta: { when: "Sundays" },
+  };
+}
+
+/** The Automations screen: n8n workflows with today's runs (sample ones until n8n is connected) and the jobs outside it. */
 export async function automationsPayload(): Promise<AutomationsPayload> {
-  const { n8n } = state();
+  const { n8n, backups, jobs } = state();
   if (!n8n) return sampleAutomations();
-  try {
-    return await n8n.automations();
-  } catch (e) {
-    return { workflows: [], sample: false, error: e instanceof Error ? e.message : "n8n didn't answer" };
-  }
+  const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  const [flows, nightly, machine] = await Promise.all([
+    n8n.automations().catch((e: unknown) => ({ workflows: [], sample: false as const, error: reason(e) })),
+    backups.read(),
+    jobs.all().then((items) => ({ items, error: undefined }), (e: unknown) => ({ items: [], error: reason(e) })),
+  ]);
+  return { ...flows, jobs: [...nightly, ...machine.items, weekItem()], ...(machine.error ? { jobsError: machine.error } : {}) };
 }
 
 export async function setWorkflowActive(id: string, active: boolean): Promise<ActResult> {
@@ -418,10 +454,11 @@ function sampleAutomations(): AutomationsPayload {
   });
   return {
     sample: true,
+    jobs: [],
     workflows: [
-      { id: "1", name: "Nightly backup → B2", active: true, runsToday: 1, failedToday: 1, href: "https://n8n.mesh.net", recent: [run("88", "error", 450, 300_000)] },
-      { id: "2", name: "Hub notify", active: true, runsToday: 6, failedToday: 0, href: "https://n8n.mesh.net", recent: [run("87", "success", 20, 900), run("86", "success", 140, 850)] },
-      { id: "3", name: "Pi-hole daily report", active: false, runsToday: 0, failedToday: 0, href: "https://n8n.mesh.net", recent: [] },
+      { id: "1", name: "Nightly backup → B2", active: true, when: "daily 03:30", runsToday: 1, failedToday: 1, href: "https://n8n.mesh.net", recent: [run("88", "error", 450, 300_000)] },
+      { id: "2", name: "Hub notify", active: true, when: "when called", runsToday: 6, failedToday: 0, href: "https://n8n.mesh.net", recent: [run("87", "success", 20, 900), run("86", "success", 140, 850)] },
+      { id: "3", name: "Pi-hole daily report", active: false, when: "daily 08:00", runsToday: 0, failedToday: 0, href: "https://n8n.mesh.net", recent: [] },
     ],
   };
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import type { AutomationsPayload, Item as ItemModel, RunView, WorkflowView } from "@hub/core";
-import { useCallback, useEffect, useState, useTransition } from "react";
-import { Item, statusText } from "@/components/item/Item";
+import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
+import { Item } from "@/components/item/Item";
 import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 import { duration } from "@/lib/format";
@@ -15,18 +15,21 @@ const RUN: Record<RunView["status"], { shape: string; word: string; tone: string
   canceled: { shape: "◌", word: "canceled", tone: "text-st-idle" },
 };
 
+const failed = (w: WorkflowView) => w.active && w.recent[0]?.status === "error";
+
 function toItem(w: WorkflowView): ItemModel {
   const last = w.recent[0];
-  const status = !w.active && !last ? "idle" : last?.status === "error" ? "failed" : last ? "up" : "idle";
+  const status = !w.active ? "idle" : failed(w) ? "failed" : w.warning ? "slow" : "up";
+  const runs = `${w.runsToday} ${w.runsToday === 1 ? "run" : "runs"} in 24 h${w.failedToday ? ` · ${w.failedToday} failed` : ""}`;
   return {
     id: `n8n:workflow:${w.id}`,
     source: "n8n",
     kind: "run",
     title: w.name,
-    context: `${w.runsToday} ${w.runsToday === 1 ? "run" : "runs"} in 24 h${w.failedToday ? ` · ${w.failedToday} failed` : ""}`,
+    context: `${w.warning && !failed(w) ? w.warning.detail : runs} · ${w.when}`,
     time: new Date(last?.startedAt ?? Date.now()).toISOString(),
     status,
-    statusLabel: w.active ? (status === "failed" ? "Last run failed" : "On") : "Off",
+    statusLabel: !w.active ? "Off" : failed(w) ? "Last run failed" : (w.warning?.label ?? "On"),
     route: "fyi",
     actions: [],
     href: w.href,
@@ -96,6 +99,17 @@ function Workflow({ w, onChanged }: { w: WorkflowView; onChanged: () => void }) 
   );
 }
 
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h2 className="px-4 text-[13px] font-semibold text-muted">{title}</h2>
+      <div className="flex flex-col rounded-[18px] bg-surface px-4 py-2">{children}</div>
+    </section>
+  );
+}
+
+const Job = ({ item }: { item: ItemModel }) => <Item item={item} variant="row" timeLabel={String(item.meta?.when ?? "")} />;
+
 export default function AutomationsPage() {
   const { client } = useHub();
   const [data, setData] = useState<AutomationsPayload | null>(null);
@@ -125,8 +139,11 @@ export default function AutomationsPage() {
 
   const wf = data.workflows;
   const runs = wf.reduce((n, w) => n + w.runsToday, 0);
-  const failing = wf.filter((w) => w.recent[0]?.status === "error").length;
   const on = wf.filter((w) => w.active).length;
+  const dated = (w: WorkflowView) => failed(w) || (w.active && !!w.warning);
+  const needsLook = (j: ItemModel) => j.route === "needs_action";
+  const look = wf.filter(dated).length + data.jobs.filter(needsLook).length;
+  const rows = (list: WorkflowView[]) => list.map((w) => <Workflow key={w.id} w={w} onChanged={() => void reload()} />);
 
   return (
     <div className="flex flex-col gap-6">
@@ -134,12 +151,7 @@ export default function AutomationsPage() {
         <h1 className="text-[34px] font-bold leading-tight tracking-tight">Automations</h1>
         <p className="text-muted">
           {on} of {wf.length} on · {runs} runs in 24 h
-          {failing > 0 && (
-            <>
-              {" · "}
-              <span className={statusText.failed}>■ {failing} failing</span>
-            </>
-          )}
+          {look > 0 && <span className="text-st-slow"> · ▲ {look} {look === 1 ? "needs" : "need"} a look</span>}
         </p>
       </div>
 
@@ -154,12 +166,27 @@ export default function AutomationsPage() {
         </p>
       )}
 
-      {wf.length > 0 && (
-        <section aria-label="Workflows" className="flex flex-col rounded-[18px] bg-surface px-4 py-2">
-          {wf.map((w) => (
-            <Workflow key={w.id} w={w} onChanged={() => void reload()} />
+      {data.jobsError && (
+        <p role="alert" className="rounded-[18px] bg-surface p-4 text-[13px]">
+          <span className="text-st-slow">▲ Some machine jobs can&apos;t be read:</span> <span className="text-muted">{data.jobsError}</span>
+        </p>
+      )}
+
+      {look > 0 && (
+        <Group title="Need a look">
+          {data.jobs.filter(needsLook).map((j) => (
+            <Job key={j.id} item={j} />
           ))}
-        </section>
+          {rows(wf.filter(dated))}
+        </Group>
+      )}
+      {wf.some((w) => !dated(w)) && <Group title="n8n">{rows(wf.filter((w) => !dated(w)))}</Group>}
+      {data.jobs.some((j) => !needsLook(j)) && (
+        <Group title="Machines">
+          {data.jobs.filter((j) => !needsLook(j)).map((j) => (
+            <Job key={j.id} item={j} />
+          ))}
+        </Group>
       )}
     </div>
   );

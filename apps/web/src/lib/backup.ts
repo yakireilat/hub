@@ -78,7 +78,7 @@ export function createBackupAdapter(backups: BackupConfig[]): Adapter {
   return {
     id: "backup",
     name: "Backups",
-    read: () => Promise.all(backups.map(readBackup)),
+    read: () => Promise.all(backups.map(async (b) => ({ ...(await readBackup(b)), meta: { when: `nightly, by ${b.due}` } }))),
     act: async () => ({ ok: false, message: "The backups run by themselves every night" }),
     link: (item) => item.href,
   };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createN8nAdapter, createN8nClient } from "./index";
+import { insideTargets, schedule } from "./stale";
 
 const NOW = Date.UTC(2026, 10, 14, 12, 0);
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
@@ -74,5 +75,63 @@ describe("n8n adapter", () => {
   it("says when the key is wrong", async () => {
     const client = createN8nClient({ url: "http://n8n:5678", apiKey: "bad", fetchFn: async () => new Response(null, { status: 401 }) });
     await expect(client.workflows()).rejects.toThrow("n8n rejected the API key");
+  });
+});
+
+describe("dated workflows", () => {
+  const trigger = (rule: Record<string, unknown>) => ({ type: "n8n-nodes-base.scheduleTrigger", parameters: { rule: { interval: [rule] } } });
+  const code = (jsCode: string) => ({ type: "n8n-nodes-base.code", parameters: { jsCode } });
+
+  it("reads when a workflow runs", () => {
+    const when = (r: Record<string, unknown>) => schedule([trigger(r)])?.when;
+    expect(when({ triggerAtHour: 17 })).toBe("daily 17:00");
+    expect(when({})).toBe("daily 00:00");
+    expect(when({ field: "weeks", triggerAtHour: 9, triggerAtMinute: 30 })).toBe("Sundays 09:30");
+    expect(when({ field: "minutes" })).toBe("every 5 min");
+    expect(when({ daysInterval: 3, triggerAtHour: 6 })).toBe("every 3 days 06:00");
+    expect(schedule([trigger({ field: "cronExpression", expression: "30 3 * * *" })])?.everyMs).toBe(86_400_000);
+    expect(schedule([code("")])).toBeNull();
+  });
+
+  it("finds the addresses inside the mesh, and nothing else of them", () => {
+    const js = "fetch('http://netdata:19999/api?key=secret'); 'http://100.100.101.100:8989'; `http://localhost:5678`; 'https://hub.mesh.net/x'; 'https://api.github.com'";
+    expect(insideTargets([code(js)])).toEqual(["netdata:19999", "100.100.101.100:8989"]);
+  });
+
+  it("flags an unpublished edit, an address that is gone and a missed run; leaves out archived ones", async () => {
+    const old = iso(20 * 86_400_000);
+    const wf = (id: string, more: object) => ({ id, name: id, active: true, updatedAt: old, versionId: "v1", activeVersionId: "v1", nodes: [], ...more });
+    const list = [
+      wf("fine", { nodes: [trigger({ triggerAtHour: 9 })] }),
+      wf("edited", { versionId: "v2" }),
+      wf("lost", { nodes: [code("http://netdata:19999")] }),
+      wf("late", { nodes: [trigger({ triggerAtHour: 9 })] }),
+      wf("fresh", { nodes: [trigger({ triggerAtHour: 9 })], updatedAt: iso(3_600_000) }),
+      wf("off", { active: false, versionId: "v2", activeVersionId: null }),
+      wf("archived", { isArchived: true, versionId: "v2" }),
+    ];
+    const fetchFn: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/workflows?")) return Response.json({ data: list });
+      if (url.includes("workflowId=late")) return Response.json({ data: [{ id: 1, workflowId: "late", startedAt: iso(3 * 86_400_000) }] });
+      if (url.includes("workflowId=")) return Response.json({ data: [] });
+      return Response.json({ data: [{ id: 9, workflowId: "fine", status: "success", startedAt: iso(3_600_000) }, { id: 8, workflowId: "archived", status: "error", startedAt: iso(3_600_000) }] });
+    };
+    const n8n = createN8nAdapter({
+      client: createN8nClient({ url: "http://n8n:5678", apiKey: "key", fetchFn }),
+      publicUrl: "https://n8n.mesh.net",
+      now: () => NOW,
+      gone: async (targets) => targets.filter((t) => t.startsWith("netdata")),
+    });
+    const { workflows } = await n8n.automations();
+    expect(Object.fromEntries(workflows.map((w) => [w.name, w.warning?.label]))).toEqual({
+      fine: undefined, edited: "Unpublished edit", lost: "Points at something gone", late: "Late", fresh: undefined, off: undefined,
+    });
+    const flagged = (await n8n.read()).filter((i) => i.route === "needs_action");
+    expect(flagged.map((i) => [i.id, i.context])).toEqual([
+      ["n8n:stale:edited:edit-v2", "the last change is saved but doesn't run until it is published in n8n"],
+      ["n8n:stale:lost:gone-netdata:19999", "no answer for a day from netdata:19999"],
+      [`n8n:stale:late:late-${NOW - 3 * 86_400_000}`, "last good run 3 days ago"],
+    ]);
   });
 });
