@@ -1,4 +1,5 @@
-# Builds hub-web on every push to main and deploys it to core-01 (/mesh/data/hub) over the tailnet.
+# Deploys hub-web to core-01 (/mesh/data/hub) over the tailnet on every push to main.
+# The image comes from CI's run on the branch when all of CI passed on this exact commit. Otherwise CI runs here first.
 #
 # Secrets (Settings → Secrets and variables → Actions):
 #   TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET  Tailscale OAuth client allowed to create tag:ci nodes
@@ -17,6 +18,7 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read
 
 concurrency:
   # Renamed from "deploy" on 2026-12-03: a run whose runner vanished held that queue and could not be cancelled.
@@ -29,35 +31,30 @@ env:
   DIR: /mesh/data/hub
 
 jobs:
-  image:
+  tested:
     runs-on: ubuntu-24.04
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint && pnpm typecheck && pnpm test
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/web/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ${{ env.IMAGE }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - id: look
+        name: Did CI pass on this commit?
+        # Only push runs count: pull request runs build no image. No answer from GitHub counts as "no".
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count) || n=0
+          echo "passed CI runs for $GITHUB_SHA: $n"
+          if [ "$n" -gt 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; fi
+
+  ci:
+    needs: tested
+    if: needs.tested.outputs.passed != 'true'
+    uses: ./.github/workflows/ci.yml
 
   deploy:
-    needs: image
+    needs: [tested, ci]
+    # ci is skipped when the commit already passed. If it ran, it must have succeeded.
+    if: ${{ !cancelled() && (needs.tested.outputs.passed == 'true' || needs.ci.result == 'success') }}
     runs-on: ubuntu-24.04
     environment: core-01
     # A deploy takes under a minute; never let a stuck runner hold the deploy queue for hours.

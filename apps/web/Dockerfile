@@ -1,4 +1,4 @@
-# hub-web: the Next.js standalone server. Built from the repo root by .github/workflows/deploy.yml.
+# hub-web: the Next.js standalone server. Built from the repo root by .github/workflows/ci.yml.
 FROM node:22-alpine AS build
 WORKDIR /repo
 RUN npm install -g pnpm@10.28.0

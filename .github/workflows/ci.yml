@@ -1,12 +1,18 @@
+# Tests every branch and builds its image, so a push to main can deploy the image that was already tested.
+# deploy.yml also calls this workflow, for a commit that has no passed run of its own.
 name: CI
 
 on:
   pull_request:
   push:
     branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +40,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @hub/web exec playwright install --with-deps chromium
+      # Without --with-deps: the runner image has Chrome, so the system libraries are already there.
+      - run: pnpm --filter @hub/web exec playwright install --only-shell chromium
       - run: pnpm e2e
         env:
           CI: "1"
@@ -43,3 +50,23 @@ jobs:
         with:
           name: playwright-report
           path: apps/web/test-results
+
+  image:
+    # Pull requests can come from outsiders (the repo is public), so they never push an image.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/hub-web:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # No layer cache: COPY . . changes on every commit, so a saved cache was uploaded and never used.
+      - run: docker build --platform linux/amd64 -f apps/web/Dockerfile -t "$IMAGE" .
+      - run: docker push "$IMAGE"
