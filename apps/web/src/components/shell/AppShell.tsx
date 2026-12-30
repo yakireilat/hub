@@ -9,7 +9,7 @@ import { Icon, Logo } from "./icons";
 import { useHub } from "./HubProvider";
 import { ThemeToggle } from "./ThemeToggle";
 
-const MOBILE_TABS = ["today", "inbox", "calendar", "services"];
+const MOBILE_TABS = ["today", "inbox", "calendar", "media", "services"];
 
 function typing(target: EventTarget | null) {
   const el = target as HTMLElement | null;
@@ -17,8 +17,7 @@ function typing(target: EventTarget | null) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { commands, today } = useHub();
-  const needsCount = today?.needs.length ?? 0;
+  const { commands, needsCount } = useHub();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -107,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Tabs"
-        className="material fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-divider px-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+        className="material fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-divider px-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
       >
         {MOBILE_TABS.map((slug) => NAV.find((n) => n.slug === slug)!).map((n) => (
           <Link

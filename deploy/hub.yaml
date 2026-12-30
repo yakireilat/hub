@@ -44,6 +44,9 @@ services:
   # Reached the way n8n sends email, so this is down exactly when emails can't leave.
   - { name: Internet, node: core-01, url: https://speed.cloudflare.com, health: "tcp://smtp.gmail.com:465", slow_ms: 3000 }
 
+# Seerr on niflheim, for the Media screen; its key is SEERR_API_KEY in .env. Approve and Decline can be undone for undo_seconds.
+seerr: { url: "http://100.100.101.100:5055", public_url: https://request.mesh.net, undo_seconds: 10 }
+
 # The nightly backup (/etc/cron.d/mesh-backup, 03:30): a night without an "ok" line in its log by `due` needs you.
 backup: { log: /logs/mesh-backup.log, node: core-01, due: "05:00" }
 

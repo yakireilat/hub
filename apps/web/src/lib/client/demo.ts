@@ -1,5 +1,6 @@
 import { createMonitor, detectService } from "@hub/adapter-checks";
 import { createMockAdapters } from "@hub/adapter-mock";
+import { createSampleSeerr, createSeerrAdapter } from "@hub/adapter-seerr";
 import {
   ackAction,
   applyAcks,
@@ -94,8 +95,9 @@ export function createDemoClient(): HubClient {
       return !!n;
     },
   };
+  const seerr = createSeerrAdapter({ client: createSampleSeerr(), publicUrl: "https://request.example.net" });
   const hub = createHub(
-    [...mocks, monitor.adapter, createNotesAdapter(noteStore)],
+    [...mocks, monitor.adapter, seerr, createNotesAdapter(noteStore)],
     [],
     (items) => applyAcks(applySnoozes(items, snoozes, Date.now()), acks),
     ackAction({ acknowledge: (id) => acks.set(id, Date.now()), unacknowledge: (id) => acks.delete(id) }),
@@ -140,6 +142,7 @@ export function createDemoClient(): HubClient {
       removed: [...removed.values()].map(({ id, name, url, node }) => ({ id, name, url, node })),
       sample: false,
     }),
+    media: () => seerr.media(),
     inbox: async () => buildInbox(await hub.items(), []),
     calendar: async (start) =>
       sampleWeek(await hub.items(), { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, start, now: Date.now(), configured: false }),

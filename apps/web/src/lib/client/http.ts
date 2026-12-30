@@ -28,6 +28,7 @@ export const httpClient: HubClient = {
   services: () => json("/services"),
   nodes: () => json("/nodes"),
   inbox: () => json("/inbox"),
+  media: () => json("/media"),
   calendar: (start) => json(`/calendar${start ? `?start=${enc(start)}` : ""}`),
   createEvent: (input) => json<ActResult>("/calendar/events", post(input)),
   updateEvent: (id, input) => json<ActResult>(`/calendar/events/${enc(id)}`, send("PATCH", input)),

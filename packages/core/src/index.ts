@@ -6,6 +6,7 @@ export * from "./config";
 export * from "./hub";
 export * from "./inbox";
 export * from "./item";
+export * from "./media";
 export * from "./nodes";
 export * from "./query";
 export * from "./rules";

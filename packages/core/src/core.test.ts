@@ -118,6 +118,12 @@ describe("createHub", () => {
 
 // The TV (http://10.100.102.42/api/v1/today) parses this JSON itself: changing its keys breaks it.
 describe("Today contract", () => {
+  it("leaves out media requests: who asked for what is nobody else's business", () => {
+    const today = buildToday([item({ id: "seerr:1", source: "seerr", kind: "request", route: "needs_action", title: "Metropolis" })]);
+    expect(today.verdict).toBe("Nothing needs you");
+    expect(JSON.stringify(today)).not.toContain("Metropolis");
+  });
+
   it("keeps the keys the TV reads", () => {
     expect(Object.keys(buildToday([])).sort()).toEqual(["agenda", "fyi", "needs", "notes", "runs", "services", "verdict"]);
     expect(Object.keys(buildToday([]).runs).sort()).toEqual(["failed", "ok", "total"]);

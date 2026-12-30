@@ -66,6 +66,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
 
+  adapters/seerr:
+    dependencies:
+      '@hub/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   adapters/tailscale:
     dependencies:
       '@hub/core':
@@ -92,6 +98,9 @@ importers:
       '@hub/adapter-prometheus':
         specifier: workspace:*
         version: link:../../adapters/prometheus
+      '@hub/adapter-seerr':
+        specifier: workspace:*
+        version: link:../../adapters/seerr
       '@hub/adapter-tailscale':
         specifier: workspace:*
         version: link:../../adapters/tailscale

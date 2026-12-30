@@ -24,9 +24,9 @@ export interface TodayView {
 const byTime = (a: Item, b: Item) => a.time.localeCompare(b.time);
 const newestFirst = (a: Item, b: Item) => b.time.localeCompare(a.time);
 
-/** Assemble Today from every adapter's items. Captured notes stay in the Inbox: the TV reads Today over plain HTTP. */
+/** Assemble Today from every adapter's items. Captured notes and media requests stay in the Inbox: the TV reads Today over plain HTTP. */
 export function buildToday(all: Item[]): TodayView {
-  const items = all.filter((i) => !isCaptured(i));
+  const items = all.filter((i) => !isCaptured(i) && i.kind !== "request");
   const runs = items.filter((i) => i.kind === "run");
   return {
     verdict: verdict(items),

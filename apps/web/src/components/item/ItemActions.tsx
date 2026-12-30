@@ -2,20 +2,14 @@
 
 import type { ItemAction } from "@hub/core";
 import { useTransition } from "react";
-import { useHub } from "@/components/shell/HubProvider";
-import { useToast } from "@/components/shell/Toast";
+import { useAct } from "./useAct";
 
-export function ItemActions({ itemId, actions, href }: { itemId: string; actions: ItemAction[]; href: string }) {
+export function ItemActions({ itemId, actions, href, className = "" }: { itemId: string; actions: ItemAction[]; href: string; className?: string }) {
   const [pending, start] = useTransition();
-  const toast = useToast();
-  const { act } = useHub();
-  const run = async (actionId: string) => {
-    const r = await act(itemId, actionId);
-    toast({ ...r, action: r.undo ? { label: "Undo", run: () => void run(r.undo!) } : undefined });
-  };
+  const run = useAct();
 
   return (
-    <div className="mt-1.5 flex flex-wrap gap-2">
+    <div className={`mt-1.5 flex flex-wrap gap-2 ${className}`}>
       {actions.map((a) =>
         a.id === "open" ? (
           <a
@@ -32,7 +26,7 @@ export function ItemActions({ itemId, actions, href }: { itemId: string; actions
             key={a.id}
             type="button"
             disabled={pending}
-            onClick={() => start(() => run(a.id))}
+            onClick={() => start(() => run(itemId, a.id))}
             className={
               a.primary
                 ? "min-h-11 rounded-full bg-accent hover:bg-accent-soft px-3.5 text-sm font-semibold text-on-accent disabled:opacity-60"

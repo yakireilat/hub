@@ -15,11 +15,11 @@ const rules = parseHubConfig(
 ).inbox_rules;
 
 describe("inbox", () => {
-  it("holds runs, alerts, invites and services in trouble, not events, notes or healthy services", () => {
+  it("holds runs, alerts, invites, requests and services in trouble, not events, notes or healthy services", () => {
     expect([
       item({ kind: "run" }), item({ kind: "invite" }), item({ kind: "event" }), item({ kind: "note" }),
-      item({ kind: "service", status: "up" }), item({ kind: "service", status: "slow" }),
-    ].map(isInboxItem)).toEqual([true, true, false, false, false, true]);
+      item({ kind: "service", status: "up" }), item({ kind: "service", status: "slow" }), item({ kind: "request" }),
+    ].map(isInboxItem)).toEqual([true, true, false, false, false, true, true]);
   });
 
   it("says which rule routed an item", () => {

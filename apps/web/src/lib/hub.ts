@@ -5,6 +5,7 @@ import { createMonitor, detectService, type Monitor } from "@hub/adapter-checks"
 import { createGoogleCalendar, type GoogleCalendar } from "@hub/adapter-google-calendar";
 import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
+import { createSampleSeerr, createSeerrAdapter, createSeerrClient } from "@hub/adapter-seerr";
 import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
 import { createDocker, newerTags, pinnedImages, splitImage } from "@hub/adapter-docker";
@@ -41,6 +42,7 @@ import {
   type Hub,
   type HubConfig,
   type ManagedService,
+  type MediaPayload,
   type NodesPayload,
   type NodeView,
   type ServiceInput,
@@ -70,6 +72,8 @@ interface State {
   calendar?: GoogleCalendar;
   /** The real n8n adapter, when N8N_API_KEY is set. */
   n8n?: ReturnType<typeof createN8nAdapter>;
+  /** Media requests: real when SEERR_API_KEY is set, samples on a hub with nothing connected, else none. */
+  seerr?: ReturnType<typeof createSeerrAdapter>;
   timer?: ReturnType<typeof setInterval>;
 }
 
@@ -96,6 +100,18 @@ function state(): State {
   const n8n = apiKey
     ? createN8nAdapter({ client: createN8nClient({ url: config.n8n.url, apiKey }), publicUrl: config.n8n.public_url })
     : undefined;
+  // Seerr is real once SEERR_API_KEY is set. Sample requests only while n8n is a sample too, so a hub in use never shows them.
+  const seerrKey = process.env.SEERR_API_KEY;
+  const seerrOpts = {
+    publicUrl: config.seerr.public_url,
+    posterUrl: (file: string) => `/api/v1/media/posters/${encodeURIComponent(file)}`,
+    undoMs: config.seerr.undo_seconds * 1000,
+  };
+  const seerr = seerrKey
+    ? createSeerrAdapter({ ...seerrOpts, client: createSeerrClient({ url: config.seerr.url, apiKey: seerrKey }) })
+    : n8n
+      ? undefined
+      : createSeerrAdapter({ ...seerrOpts, client: createSampleSeerr(), sample: true });
   // Google Calendar: configured by env, connected once someone signs in on the Calendar screen.
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -124,13 +140,14 @@ function state(): State {
       calendarAdapter,
       createNotesAdapter(db),
       ...(n8n ? [n8n] : []),
+      ...(seerr ? [seerr] : []),
       ...(config.backup ? [createBackupAdapter(config.backup)] : []),
     ],
     config.inbox_rules,
     (items) => applyAcks(applySnoozes(items, db.snoozes(Date.now()), Date.now()), db.acks()),
     ackAction(db),
   );
-  g.__hubState = { hub, config, db, monitor, mockChecks, n8n, calendar };
+  g.__hubState = { hub, config, db, monitor, mockChecks, n8n, seerr, calendar };
   return g.__hubState;
 }
 
@@ -406,6 +423,12 @@ function sampleAutomations(): AutomationsPayload {
       { id: "3", name: "Pi-hole daily report", active: false, runsToday: 0, failedToday: 0, href: "https://n8n.mesh.net", recent: [] },
     ],
   };
+}
+
+/** The Media screen: requests from Seerr. */
+export async function mediaPayload(): Promise<MediaPayload> {
+  const { seerr, config } = state();
+  return seerr?.media() ?? { connected: false, sample: false, waiting: [], history: [], downloading: 0, freeBytes: null, url: config.seerr.public_url };
 }
 
 /** The Inbox: runs, alerts, invites and services in trouble, with the rule that routed each. */

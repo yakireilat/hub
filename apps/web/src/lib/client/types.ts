@@ -1,4 +1,4 @@
-import type { ActResult, AutomationsPayload, ContainersPayload, UpdatePrefs, UpdateReview, UpdatesPayload, CalendarPayload, Command, InboxPayload, NewEventInput, NewTokenInput, NodesPayload, ServiceInput, ServiceSuggestion, ServicesPayload, ServiceView, TodayView, TokensPayload } from "@hub/core";
+import type { ActResult, AutomationsPayload, ContainersPayload, UpdatePrefs, UpdateReview, UpdatesPayload, CalendarPayload, Command, InboxPayload, MediaPayload, NewEventInput, NewTokenInput, NodesPayload, ServiceInput, ServiceSuggestion, ServicesPayload, ServiceView, TodayView, TokensPayload } from "@hub/core";
 
 export type SaveResult = ActResult & { service?: ServiceView; errors?: Record<string, string> };
 
@@ -10,6 +10,8 @@ export interface HubClient {
   capture(text: string): Promise<ActResult>;
   services(): Promise<ServicesPayload>;
   inbox(): Promise<InboxPayload>;
+  /** Media requests from Seerr: waiting and past. */
+  media(): Promise<MediaPayload>;
   /** The week containing `start` (YYYY-MM-DD), default this week. */
   calendar(start?: string): Promise<CalendarPayload>;
   createEvent(input: NewEventInput): Promise<ActResult>;

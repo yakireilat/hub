@@ -57,6 +57,17 @@ export const hubConfigSchema = z.object({
       public_url: z.string().url().default("https://n8n.mesh.net"),
     })
     .prefault({}),
+  /**
+   * Seerr, for the Media screen: `url` is how the hub reaches its API (key in SEERR_API_KEY); `public_url` is where
+   * links go. Seerr can't take a decision back, so Approve and Decline wait `undo_seconds` before they are sent.
+   */
+  seerr: z
+    .object({
+      url: z.string().url().default("http://seerr:5055"),
+      public_url: z.string().url().default("https://request.mesh.net"),
+      undo_seconds: z.number().int().min(0).max(60).default(10),
+    })
+    .prefault({}),
   /** Prometheus with node-exporter metrics, for the node tiles. */
   prometheus: z.string().url().optional(),
   /**

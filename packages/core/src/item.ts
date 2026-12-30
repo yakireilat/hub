@@ -14,7 +14,7 @@ export interface Item {
   /** Unique across adapters: `<source>:<native id>`. */
   id: string;
   source: string;
-  kind: "event" | "run" | "alert" | "note" | "service" | "invite" | "token" | "audit";
+  kind: "event" | "run" | "alert" | "note" | "service" | "invite" | "token" | "audit" | "request";
   title: string;
   /** One line of context, shown under the title. */
   context: string;
@@ -28,6 +28,10 @@ export interface Item {
   actions: ItemAction[];
   /** Deep link into the real app. */
   href: string;
+  /** A small picture shown instead of the status shape, e.g. a poster; the shape then joins the status word. */
+  image?: string;
+  /** 0 to 100: how far along it is, shown as a bar. */
+  progress?: number;
   /** Free-form fields an adapter needs (event end, service node, …). */
   meta?: Record<string, string | number | boolean>;
 }

@@ -18,6 +18,7 @@
     "@hub/adapter-n8n": "workspace:*",
     "@hub/adapter-docker": "workspace:*",
     "@hub/adapter-prometheus": "workspace:*",
+    "@hub/adapter-seerr": "workspace:*",
     "@hub/adapter-tailscale": "workspace:*",
     "@hub/core": "workspace:*",
     "@hub/tokens": "workspace:*",

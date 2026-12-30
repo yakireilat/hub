@@ -7,12 +7,12 @@ import { describeRule } from "./rules";
 export const isCaptured = (i: Item) => i.source === "notes";
 
 /**
- * The Inbox holds things that happened, not things that just are: runs, alerts, invites, services in
- * trouble. Captured notes wait there too, until they're done.
+ * The Inbox holds things that happened, not things that just are: runs, alerts, invites, media
+ * requests, services in trouble. Captured notes wait there too, until they're done.
  */
 export function isInboxItem(i: Item): boolean {
   if (isCaptured(i)) return true;
-  if (i.kind === "run" || i.kind === "alert" || i.kind === "invite") return true;
+  if (i.kind === "run" || i.kind === "alert" || i.kind === "invite" || i.kind === "request") return true;
   return i.kind === "service" && (i.status === "failed" || i.status === "slow");
 }
 

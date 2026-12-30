@@ -58,3 +58,4 @@
 - The nightly backup in the Inbox: a quiet line with size and how many of the last 14 nights worked, and Needs action for each night without a good one by 05:00 (`backup` in hub.yaml; the log is mounted read-only).
 - Alerts that can't be emailed wait and go out as one email, with their times, once email works again; the weekly updates email waits for the internet too. Internet is a service now, so its outages are in Incidents.
 - tcp:// checks give a slow connection its full 5 s: Node gave up on each address after 250 ms, so a slow moment showed Internet as down.
+- Media: a screen for Seerr requests (SEERR_API_KEY, `seerr` in hub.yaml): the ones waiting, with Approve and Decline that can be undone for 10 s, and past ones by outcome, with download progress, free disk space and Retry. Waiting and failed requests are in the Inbox too, never on Today. Undo now also shows for actions run from the palette.

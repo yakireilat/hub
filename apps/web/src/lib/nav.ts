@@ -10,6 +10,7 @@ export const NAV: NavEntry[] = [
   { slug: "today", href: "/", label: "Today", key: "t" },
   { slug: "inbox", href: "/inbox", label: "Inbox", key: "i" },
   { slug: "calendar", href: "/calendar", label: "Calendar", key: "c" },
+  { slug: "media", href: "/media", label: "Media", key: "m" },
   { slug: "services", href: "/services", label: "Services", key: "s" },
   { slug: "containers", href: "/containers", label: "Containers", key: "d" },
   { slug: "updates", href: "/updates", label: "Updates", key: "u" },

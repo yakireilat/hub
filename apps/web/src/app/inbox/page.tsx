@@ -18,7 +18,7 @@ const TABS: { tab: Tab; label: string }[] = [
 /** Captured notes have their own tab instead of FYI. */
 const tabOf = ({ item }: InboxEntry): Tab => (item.route === "fyi" && isCaptured(item) ? "notes" : item.route);
 
-const SOURCE_NAME: Record<string, string> = { n8n: "n8n", checks: "Services", calendar: "Calendar", vault: "Notes", notes: "Notes", backup: "Backups" };
+const SOURCE_NAME: Record<string, string> = { n8n: "n8n", checks: "Services", calendar: "Calendar", vault: "Notes", notes: "Notes", backup: "Backups", seerr: "Seerr" };
 const sourceName = (s: string) => SOURCE_NAME[s] ?? s;
 
 const DEFAULT_ROUTE: Record<Route, string> = {
@@ -109,13 +109,21 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
         {entry.acknowledgedAt && (
           <p className="text-sm">
             ✓ Acknowledged {when(entry.acknowledgedAt)}, so it moved to FYI.
-            {item.kind !== "invite" && " If it fails again, it needs you again."}
+            {item.kind !== "invite" && item.meta?.outcome !== "waiting" && " If it fails again, it needs you again."}
           </p>
         )}
         {entry.rule ? (
           <p className="font-mono text-[13px] text-fg-soft">{entry.rule}</p>
         ) : isCaptured(item) ? (
           <p className="text-sm text-muted">You captured it {when(Date.parse(item.time))}. It stays until you mark it done.</p>
+        ) : item.kind === "request" ? (
+          !entry.acknowledgedAt && (
+            <p className="text-sm text-muted">
+              {item.meta?.outcome === "waiting"
+                ? `${item.meta.by} asked for it, and it needs your yes before it downloads.`
+                : "Seerr couldn't hand it to Radarr or Sonarr. Retry sends it again."}
+            </p>
+          )
         ) : (
           !entry.acknowledgedAt && (
             <p className="text-sm text-muted">
