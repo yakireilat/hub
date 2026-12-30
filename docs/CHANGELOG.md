@@ -57,3 +57,4 @@
 - Capture saves notes (it only said so before): they wait under Notes in the Inbox until they're done, with Undo. They stay off Today, which the TV reads without signing in.
 - The nightly backup in the Inbox: a quiet line with size and how many of the last 14 nights worked, and Needs action for each night without a good one by 05:00 (`backup` in hub.yaml; the log is mounted read-only).
 - Alerts that can't be emailed wait and go out as one email, with their times, once email works again; the weekly updates email waits for the internet too. Internet is a service now, so its outages are in Incidents.
+- tcp:// checks give a slow connection its full 5 s: Node gave up on each address after 250 ms, so a slow moment showed Internet as down.

@@ -7,7 +7,8 @@ const SAFE_HOST = /^[a-z0-9][a-z0-9.\-:[\]]*$/i;
 
 function tcp(host: string, port: number, timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    const socket = net.connect({ host, port });
+    // Node gives each address of a name only 250 ms by default, which a slow moment on Wi-Fi exceeds: that read as down.
+    const socket = net.connect({ host, port, autoSelectFamilyAttemptTimeout: timeoutMs / 2 });
     const done = (err?: Error) => {
       socket.destroy();
       if (err) reject(err);
