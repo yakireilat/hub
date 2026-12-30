@@ -13,8 +13,8 @@ export interface UpdateRow {
 export interface WeekHealth {
   /** `outages`: epoch ms; `end` null = still down. */
   services?: { total: number; down: string[]; outages: { name: string; start: number; end: number | null }[] };
-  /** Good nights out of 7, and the newest good one in the log. */
-  backups?: { kept: number; last?: { at: Date; size: string } } | null;
+  /** Per node: good and missed nights of the last 7, and the newest good one in the log; null = no log to read. */
+  backups?: { node: string; nights: { kept: number; missed: number; last?: { at: Date; size: string } } | null }[];
   /** The fullest disk of all nodes. */
   disk?: { node: string; mount: string; pct: number } | null;
   /** When the certificate runs out. */
@@ -73,15 +73,19 @@ function healthRows(h: WeekHealth, now: Date): HealthRow[] {
       alert: down.length ? `${count(down.length, "service")} down` : outages.length ? count(outages.length, "outage") : undefined,
     });
   }
-  if (h.backups === null) silent("Backups", "The backup log couldn't be read");
-  else if (h.backups) {
-    const { kept, last } = h.backups;
+  for (const { node, nights } of h.backups ?? []) {
+    const label = `${node} backup`;
+    if (!nights) {
+      silent(label, "Its log couldn't be read");
+      continue;
+    }
+    const { kept, missed, last } = nights;
     out.push({
-      label: "Nightly backups",
-      value: `${kept} of 7`,
+      label,
+      value: `${kept} of ${count(kept + missed, "night")}`,
       sub: last ? `Last one ${night.format(last.at)}, ${last.size}` : "None in the log",
-      tone: kept === 7 ? "up" : "failed",
-      alert: kept === 7 ? undefined : `${count(7 - kept, "backup")} missed`,
+      tone: missed ? "failed" : "up",
+      alert: missed ? `${count(missed, label)} missed` : undefined,
     });
   }
   if (h.disk === null) silent("Disks", "Prometheus didn't answer");

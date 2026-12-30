@@ -47,8 +47,11 @@ services:
 # Seerr on niflheim, for the Media screen; its key is SEERR_API_KEY in .env. Approve and Decline can be undone for undo_seconds.
 seerr: { url: "http://100.100.101.100:5055", public_url: https://request.mesh.net, undo_seconds: 10 }
 
-# The nightly backup (/etc/cron.d/mesh-backup, 03:30): a night without an "ok" line in its log by `due` needs you.
-backup: { log: /logs/mesh-backup.log, node: core-01, due: "05:00" }
+# The nightly backups, both run by core-01 (/etc/cron.d/mesh-backup 03:30, niflheim-backup 03:50): a night without
+# an "ok" line in the log by `due` needs you.
+backup:
+  - { log: /logs/mesh-backup.log, node: core-01, due: "05:00" }
+  - { log: /logs/niflheim-backup.log, node: niflheim, due: "05:00" }
 
 inbox_rules:
   # A core-01 service down needs you; the other nodes are often off on purpose, so they stay FYI.

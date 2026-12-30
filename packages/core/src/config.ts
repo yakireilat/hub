@@ -71,16 +71,18 @@ export const hubConfigSchema = z.object({
   /** Prometheus with node-exporter metrics, for the node tiles. */
   prometheus: z.string().url().optional(),
   /**
-   * The nightly backup's log, one "YYYY-MM-DD HH:MM:SS ok SIZE" line per good night. A night without one by
-   * `due` (server time) shows up under Needs action. Left out: no backup item.
+   * The nightly backups' logs, one per node, each with a "YYYY-MM-DD HH:MM:SS ok SIZE" line per good night.
+   * A night without one by `due` (server time) shows up under Needs action.
    */
   backup: z
-    .object({
-      log: z.string(),
-      node: z.string().default("core-01"),
-      due: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM").default("05:00"),
-    })
-    .optional(),
+    .array(
+      z.object({
+        log: z.string(),
+        node: z.string(),
+        due: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM").default("05:00"),
+      }),
+    )
+    .default([]),
   spaces: z.array(space).default([]),
   services: z.array(service).default([]),
   actions: z.array(action).default([]),

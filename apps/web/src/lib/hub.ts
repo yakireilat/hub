@@ -142,7 +142,7 @@ function state(): State {
       createNotesAdapter(db),
       ...(n8n ? [n8n] : []),
       ...(seerr ? [seerr] : []),
-      ...(config.backup ? [createBackupAdapter(config.backup)] : []),
+      createBackupAdapter(config.backup),
     ],
     config.inbox_rules,
     (items) => applyAcks(applySnoozes(items, db.snoozes(Date.now()), Date.now()), db.acks()),
@@ -736,7 +736,7 @@ async function weekHealth(now: Date): Promise<WeekHealth> {
   const [services, nodes, backups, certificate] = await Promise.all([
     servicesPayload(),
     nodesPayload(),
-    backup ? orNull("backups", readFile(backup.log, "utf8").then((log) => readNights(log, backup, now, 7))) : undefined,
+    Promise.all(backup.map(async (b) => ({ node: b.node, nights: await orNull(`${b.node}'s backup log`, readFile(b.log, "utf8").then((log) => readNights(log, b, now, 7))) }))),
     protocol === "https:" ? orNull("certificate", certificateEnd(hostname).then((until) => ({ host: hostname, until }))) : undefined,
   ]);
   const disks = nodes.nodes.flatMap((x) => (x.metrics?.disks ?? []).map((d) => ({ node: x.id, ...d })));

@@ -127,3 +127,6 @@ What changed since the snapshot above (points 3, 4, 9 and 11 are resolved):
   (JWT and session secrets rotated). Woodpecker sign-ups closed (`WOODPECKER_OPEN=false`).
 - **Backups:** `/mesh/backup.sh` (cron 03:30) pushes configs to `yakireilat/mesh-backups` branch `core-01` and an age-encrypted archive of
   data + secrets to branch `core-01-data`. Restore steps are in `RESTORE.md` on the `core-01` branch.
+  `/usr/local/sbin/niflheim-backup` (cron 03:50) collects niflheim's app settings, age-encrypts them and keeps 3 nights in
+  `/var/backups/niflheim` and on branch `niflheim-data`; restore with `niflheim-restore` (steps in `RESTORE.md` there).
+  The hub reads both logs in `/var/log` (`backup` in hub.yaml): a missed night is under Needs action.

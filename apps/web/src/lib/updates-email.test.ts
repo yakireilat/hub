@@ -8,7 +8,10 @@ const quiet: Week = {
   hub: "https://hub.test",
   health: {
     services: { total: 25, down: [], outages: [] },
-    backups: { kept: 7, last: { at: new Date("2027-01-03T03:38:00"), size: "735 MB" } },
+    backups: [
+      { node: "core-01", nights: { kept: 7, missed: 0, last: { at: new Date("2027-01-03T03:38:00"), size: "735 MB" } } },
+      { node: "niflheim", nights: { kept: 5, missed: 0, last: { at: new Date("2027-01-03T03:50:00"), size: "50 MB" } } },
+    ],
     disk: { node: "niflheim", mount: "/mnt/media", pct: 23.5 },
     certificate: { host: "hub.test", until: new Date("2028-11-23T16:38:19Z") },
   },
@@ -22,7 +25,8 @@ describe("the weekly email", () => {
     const e = weekEmail(quiet);
     expect(e.title).toBe("Your week: all good");
     expect(e.text).toContain("✓ Services: 25 of 25 up. No outages");
-    expect(e.text).toContain("✓ Nightly backups: 7 of 7. Last one Sunday 03:38, 735 MB");
+    expect(e.text).toContain("✓ core-01 backup: 7 of 7 nights. Last one Sunday 03:38, 735 MB");
+    expect(e.text).toContain("✓ niflheim backup: 5 of 5 nights. Last one Sunday 03:50, 50 MB");
     expect(e.text).toContain("✓ Fullest disk: 24% full. niflheim, /mnt/media");
     for (const left of ["Certificate", "UPDATES", "NEW TO WATCH"]) expect(e.text).not.toContain(left);
     for (const left of ["Certificate", "Updates", "New to watch"]) expect(e.html).not.toContain(left);
@@ -41,20 +45,20 @@ describe("the weekly email", () => {
             { name: "Radarr", start: ago(1), end: ago(1, 7) },
           ],
         },
-        backups: { kept: 5 },
+        backups: [quiet.health.backups![0]!, { node: "niflheim", nights: { kept: 5, missed: 2 } }],
         disk: { node: "core-01", mount: "/", pct: 91 },
         certificate: { host: "hub.test", until: new Date(ago(-41)) },
       },
       applied: [{ name: "dozzle", from: "11.6.7", to: "11.6.8", ok: false, message: "It didn't become healthy." }],
     });
-    expect(e.title).toBe("Your week: 1 service down, 2 backups missed, disk 91% full and 2 more");
+    expect(e.title).toBe("Your week: 1 service down, 2 niflheim backups missed, disk 91% full and 2 more");
     expect(e.text).toContain("24 of 25 up. Down now: Sonarr. 3 outages: Sonarr 1 h, Radarr 12 min");
     expect(e.text).toContain("✗ dozzle  11.6.7 → 11.6.8: It didn't become healthy.");
   });
 
   it("says so when a source didn't answer, and leaves out one that isn't set up", () => {
-    const e = weekEmail({ ...quiet, health: { backups: null, disk: null, certificate: null }, added: null });
-    expect(e.title).toBe("Your week: backups unknown, disks unknown, certificate unknown");
+    const e = weekEmail({ ...quiet, health: { backups: [{ node: "niflheim", nights: null }], disk: null, certificate: null }, added: null });
+    expect(e.title).toBe("Your week: niflheim backup unknown, disks unknown, certificate unknown");
     expect(e.text).not.toContain("Services");
     expect(e.text).toContain("NEW TO WATCH\nSeerr didn't answer");
   });
