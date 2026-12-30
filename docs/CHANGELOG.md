@@ -62,3 +62,4 @@
 - "Your week": the Sunday email now goes out every week and starts with Health (services and outages, nightly backups, the fullest disk, the mesh.net certificate when it has under 60 days left), then Updates, then New to watch once Seerr is connected; a part with nothing to say is left out. Deploys email only when they fail.
 - Nightly backups: `backup` in hub.yaml is a list now, one log per node. niflheim's settings backup is watched as well as core-01's, each as its own item with the node in its title, and its own line in the Sunday email.
 - Faster releases: CI builds the image on the branch and Deploy uses it when all of CI passed on that commit (otherwise it runs CI first); no unused Docker layer cache, lighter Playwright install.
+- niflheim's Docker proxy and hub-updater are reached over the cable between the two machines (10.0.0.2) instead of the tailnet, like Maintainerr.

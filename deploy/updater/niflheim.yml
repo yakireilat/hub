@@ -25,9 +25,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - /opt/stacks/arr:/opt/stacks/arr
       - /opt/stacks/monitoring:/opt/stacks/monitoring
-    # Tailnet address only: core-01's hub-web calls it there, as it does niflheim's Docker proxy.
+    # Cable address only (core-01 <-> niflheim): core-01's hub-web calls it there, as it does niflheim's Docker proxy.
     ports:
-      - "100.100.101.100:8091:8080"
+      - "10.0.0.2:8091:8080"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
