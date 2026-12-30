@@ -34,12 +34,12 @@ services:
   - { name: Radarr, node: niflheim, url: https://radarr.mesh.net, health: http://100.100.101.100:7878/ }
   - { name: Prowlarr, node: niflheim, url: https://prowlarr.mesh.net, health: http://100.100.101.100:9696/ }
   - { name: qBittorrent, node: niflheim, url: https://torrent.mesh.net, health: http://100.100.101.100:8082/ }
-  - { name: Bazarr, node: niflheim, url: https://bazarr.mesh.net, health: http://100.100.101.100:6767/ }
-  - { name: Dozzle, node: niflheim, url: https://dozzle.mesh.net, health: http://100.100.101.100:8085/ }
+  - { name: Bazarr, node: niflheim, url: https://bazarr.mesh.net, health: http://10.0.0.2:6767/ }
+  - { name: Dozzle, node: niflheim, url: https://dozzle.mesh.net, health: http://10.0.0.2:8085/ }
   - { name: Jellystat, node: niflheim, url: https://stats.mesh.net, health: http://100.100.101.100:3000/auth/isConfigured }
   - { name: Maintainerr, node: niflheim, url: https://clean.mesh.net, health: http://10.0.0.2:6246/api/health/ready }
   - { name: BookOrbit, node: niflheim, url: https://books.mesh.net, health: http://100.100.101.100:3010/api/v1/health }
-  - { name: FlareSolverr, node: niflheim, url: "http://100.100.101.100:8191", health: "http://100.100.101.100:8191/health" }
+  - { name: FlareSolverr, node: niflheim, url: "tcp://10.0.0.2:8191", health: "http://10.0.0.2:8191/health" }
 
   # Reached the way n8n sends email, so this is down exactly when emails can't leave.
   - { name: Internet, node: core-01, url: https://speed.cloudflare.com, health: "tcp://smtp.gmail.com:465", slow_ms: 3000 }
