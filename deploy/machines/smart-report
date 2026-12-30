@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Daily health check of this machine's disks; posts to n8n's "Disk Health Alert" only when something got worse.
+
+Alerts when: the disk's own health check fails, a wear counter went up since the last run, an NVMe disk passes
+90% of its rated life, or a disk is too hot. Run with --test to send the current status regardless.
+Exits with an error when it can't tell, so the hub sees the check as late.
+"""
+import glob, json, os, socket, subprocess, sys, urllib.request
+
+WEBHOOK = "http://100.100.101.1:5678/webhook/disk-health"
+STATE = "/var/lib/smart-alert/state.json"
+LIFE_MAX = 90
+WATCH = {5: "Reallocated sectors", 187: "Reported uncorrectable", 197: "Pending sectors",
+         198: "Offline uncorrectable", 199: "Interface CRC errors", "media_errors": "Media errors"}
+
+def role(dev):
+    mounts = subprocess.run(["lsblk", "-nro", "MOUNTPOINTS", dev], capture_output=True, text=True).stdout.replace("\\x0a", "\n").split()
+    return "system disk" if "/" in mounts else "media disk" if any("media" in m for m in mounts) else "data disk"
+
+def parse(j):
+    nvme = j.get("nvme_smart_health_information_log", {})
+    attrs = {a["id"]: a["raw"]["value"] for a in j.get("ata_smart_attributes", {}).get("table", [])} | nvme
+    return {
+        "model": j.get("model_name", "?"), "serial": j.get("serial_number", "?"),
+        "passed": j.get("smart_status", {}).get("passed"),
+        "temp": j.get("temperature", {}).get("current"), "temp_max": 70 if nvme else 55,
+        "life": nvme.get("percentage_used"),
+        "counters": {str(k): attrs[k] for k in WATCH if k in attrs},
+    }
+
+def read(dev):
+    out = subprocess.run(["smartctl", "-j", "-i", "-H", "-A", dev], capture_output=True, text=True).stdout
+    return parse(json.loads(out)) | {"device": os.path.basename(dev), "role": role(dev)}
+
+def worse(d, old):
+    """What got worse on this disk since `old`, its last reading."""
+    out = []
+    if d["passed"] is False:
+        out.append("SMART health check FAILED")
+    if d["temp"] and d["temp"] > d["temp_max"]:
+        out.append(f'temperature {d["temp"]}°C')
+    if (d["life"] or 0) >= LIFE_MAX > (old.get("life") or 0):
+        out.append(f'Rated life used {old.get("life") or 0}% → {d["life"]}%')
+    for k, label in WATCH.items():
+        new, was = d["counters"].get(str(k)), old.get("counters", {}).get(str(k))
+        if new is not None and was is not None and new > was:
+            out.append(f"{label} {was} → {new}")
+    return [f'{d["model"]} ({d["device"]}): {p}' for p in out]
+
+def main():
+    test = "--test" in sys.argv
+    found = {os.path.realpath(d) for kind in ("ata", "nvme") for d in glob.glob(f"/dev/disk/by-id/{kind}-*") if "-part" not in d}
+    disks = [read(d) for d in sorted(found)]
+    if not disks or any(d["passed"] is None for d in disks):
+        sys.exit(f"couldn't read every disk: {[(d['device'], d['passed']) for d in disks]}")
+    try:
+        prev = json.load(open(STATE))
+    except (OSError, ValueError):
+        prev = {}
+    problems = [p for d in disks for p in worse(d, prev.get(d["serial"], {}))]
+    if problems or test:
+        body = json.dumps({"host": socket.gethostname(), "test": test, "problems": problems, "disks": disks,
+                           "labels": {str(k): v for k, v in WATCH.items()}}).encode()
+        urllib.request.urlopen(urllib.request.Request(WEBHOOK, data=body, headers={"Content-Type": "application/json"}), timeout=30)
+    # Kept only once the alert is out, so one that couldn't be sent comes again tomorrow.
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    json.dump({d["serial"]: d for d in disks}, open(STATE, "w"), indent=1)
+    print(f"{len(disks)} disks checked, {len(problems)} problem(s){', test sent' if test else ''}")
+
+def selfcheck():
+    nvme = lambda errors, life: parse({"model_name": "N", "serial_number": "1", "smart_status": {"passed": True}, "temperature": {"current": 60},
+                                       "nvme_smart_health_information_log": {"media_errors": errors, "percentage_used": life}}) | {"device": "nvme0n1"}
+    ata = lambda bad, temp: parse({"model_name": "A", "serial_number": "2", "smart_status": {"passed": True}, "temperature": {"current": temp},
+                                   "ata_smart_attributes": {"table": [{"id": 5, "raw": {"value": bad}}]}}) | {"device": "sda"}
+    assert worse(nvme(0, 12), {}) == []
+    assert worse(nvme(2, 91), nvme(0, 89)) == ["N (nvme0n1): Rated life used 89% → 91%", "N (nvme0n1): Media errors 0 → 2"]
+    assert worse(nvme(2, 92), nvme(2, 91)) == []
+    assert worse(ata(3, 40), ata(3, 40)) == [] and worse(ata(4, 60), ata(3, 40)) == ["A (sda): temperature 60°C", "A (sda): Reallocated sectors 3 → 4"]
+    print("self-check ok")
+
+if __name__ == "__main__":
+    selfcheck() if "--selfcheck" in sys.argv else main()

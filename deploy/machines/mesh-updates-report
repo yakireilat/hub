@@ -1,0 +1,17 @@
+#!/bin/sh
+# Daily and after every start: tells the hub how many system updates wait and since when a restart is needed.
+# The hub puts both in "Your week". Security updates install by themselves; this changes nothing.
+dir=${MESH_REPORT:-/var/lib/mesh-report}
+apt-get update -qq -o APT::Update::Error-Mode=any >/dev/null; fresh=$?
+list=$(apt list --upgradable 2>/dev/null | grep upgradable)
+since=0
+newest=$(ls "${BOOT:-/boot}"/vmlinuz-* | sort -V | tail -1)
+if [ -e /run/reboot-required ]; then since=$(stat -c %Y /run/reboot-required)
+elif [ "${newest##*/vmlinuz-}" != "$(uname -r)" ]; then since=$(stat -c %Z "$newest"); fi
+{
+  echo "mesh_updates_waiting $(printf '%s' "$list" | grep -c upgradable)"
+  echo "mesh_updates_security $(printf '%s' "$list" | grep -c -- -security)"
+  echo "mesh_restart_since_seconds $since"
+} > "$dir/updates.prom.tmp"
+chmod 644 "$dir/updates.prom.tmp" && mv "$dir/updates.prom.tmp" "$dir/updates.prom"
+exit $fresh

@@ -1,0 +1,43 @@
+#!/bin/bash
+# Monthly, on core-01: opens both machines' latest backups from GitHub the way a real restore would (RESTORE.md),
+# checks every database inside, and throws the copies away. Touches no app. Emails only when something fails.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+REPO=git@github.com:yakireilat/mesh-backups.git
+KEY=/root/.config/mesh-backup/age.key
+T=$(mktemp -d /var/tmp/practice-restore.XXXXXX)
+trap 'rm -rf "$T"' EXIT
+fail() {
+  trap - ERR
+  echo "$(date '+%F %T') FAILED: $1"
+  mesh-notify "Practice restore failed" warning "$1. See /var/log/practice-restore.log on core-01."
+  exit 1
+}
+trap 'fail "It stopped at line $LINENO"' ERR
+said=""
+for machine in core-01 niflheim; do
+  git clone -q --depth 1 -b "$machine-data" "$REPO" "$T/in"
+  age_h=$(( ($(date +%s) - $(git -C "$T/in" log -1 --format=%ct)) / 3600 ))
+  [ "$age_h" -lt 72 ] || fail "$machine's newest backup on GitHub is $((age_h / 24)) days old"
+  (cd "$T/in" && sha256sum -c --quiet SHA256SUMS)
+  newest=$(cd "$T/in" && ls | sed -n 's/\.age\.[a-z]*$//p' | sort -u | tail -1)
+  mkdir "$T/out"
+  cat "$T/in/$newest".age.* | age -d -i "$KEY" | zstd -dc | tar -C "$T/out" -xf -
+  n=0
+  while IFS= read -r -d '' f; do
+    [ "$(head -c 15 "$f" | tr -d '\0')" = "SQLite format 3" ] || continue
+    state=$(sqlite3 "file:$f?immutable=1" "pragma integrity_check" 2>&1 | head -1)
+    [ "$state" = ok ] || fail "$machine: ${f#"$T/out/"} is damaged ($state)"
+    n=$((n + 1))
+  done < <(find "$T/out" -type f -print0)
+  # Postgres dumps: read from start to end by Postgres itself, without a network.
+  while IFS= read -r -d '' f; do
+    docker run --rm -i --network none postgres:18-alpine pg_restore -f /dev/null < "$f" || fail "$machine: ${f##*/} can't be read"
+    n=$((n + 1))
+  done < <(find "$T/out" -name '*.pgdump' -print0)
+  [ "$n" -ge 5 ] || fail "$machine's backup holds only $n databases"
+  said="$said $machine: $n databases, $(du -sh "$T/out" | cut -f1)."
+  rm -rf "$T/in" "$T/out"
+done
+echo "$(date '+%F %T') ok$said"

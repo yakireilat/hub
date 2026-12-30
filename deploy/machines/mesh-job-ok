@@ -1,0 +1,7 @@
+#!/bin/sh
+# mesh-job-ok NAME SECONDS -> tells the hub this job just went well, and that it should again every SECONDS.
+# The hub reads it through node-exporter and Prometheus, lists the job by itself and flags it when it's late.
+dir=${MESH_REPORT:-/var/lib/mesh-report}
+file="$dir/job-$(printf %s "$1" | tr -cs 'a-zA-Z0-9' '-').prom"
+printf 'mesh_job_ok_seconds{name="%s"} %s\nmesh_job_every_seconds{name="%s"} %s\n' "$1" "$(date +%s)" "$1" "$2" > "$file.tmp"
+chmod 644 "$file.tmp" && mv "$file.tmp" "$file"
