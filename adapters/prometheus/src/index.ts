@@ -33,12 +33,29 @@ export interface JobReport {
  * back 14 days, so one whose report disappears turns late instead of vanishing.
  */
 export async function jobReports(base: string, fetchFn: typeof fetch = fetch): Promise<JobReport[]> {
-  const newest = (metric: string) => query(base, `max by (name, node) (last_over_time(${metric}[14d]))`, fetchFn);
-  const [ok, every] = await Promise.all([newest("mesh_job_ok_seconds"), newest("mesh_job_every_seconds")]);
+  const [ok, every] = await Promise.all(["mesh_job_ok_seconds", "mesh_job_every_seconds"].map((m) => newest(base, m, fetchFn)));
   const key = (s: Sample) => `${s.metric.node} ${s.metric.name}`;
-  const okAt = new Map(ok.map((s) => [key(s), Number(s.value[1]) * 1000]));
-  return every.map((s) => ({ name: s.metric.name ?? "?", node: (s.metric.node ?? "?").toLowerCase(), okAt: okAt.get(key(s)) ?? 0, everyMs: Number(s.value[1]) * 1000 }));
+  const okAt = new Map(ok!.map((s) => [key(s), Number(s.value[1]) * 1000]));
+  return every!.map((s) => ({ name: s.metric.name ?? "?", node: nodeOf(s), okAt: okAt.get(key(s)) ?? 0, everyMs: Number(s.value[1]) * 1000 }));
 }
+
+/** What a machine says about its own system updates, through the same folder. */
+export interface MachineUpdates {
+  node: string;
+  waiting: number;
+  security: number;
+  /** Since when a restart is needed to finish them, epoch ms. */
+  restartSince: number | null;
+}
+
+export async function machineUpdates(base: string, fetchFn: typeof fetch = fetch): Promise<MachineUpdates[]> {
+  const metrics = ["mesh_updates_waiting", "mesh_updates_security", "mesh_restart_since_seconds"];
+  const [waiting, security, restart] = (await Promise.all(metrics.map((m) => newest(base, m, fetchFn)))).map((r) => new Map(r.map((s) => [nodeOf(s), Number(s.value[1])])));
+  return [...waiting!].map(([node, n]) => ({ node, waiting: n, security: security!.get(node) ?? 0, restartSince: (restart!.get(node) ?? 0) * 1000 || null })).sort((a, b) => a.node.localeCompare(b.node));
+}
+
+const nodeOf = (s: Sample) => (s.metric.node ?? "?").toLowerCase();
+const newest = (base: string, metric: string, fetchFn: typeof fetch) => query(base, `max by (name, node) (last_over_time(${metric}[14d]))`, fetchFn);
 
 async function query(base: string, q: string, fetchFn: typeof fetch): Promise<Sample[]> {
   const res = await fetchFn(`${base.replace(/\/$/, "")}/api/v1/query?query=${encodeURIComponent(q)}`, {

@@ -1,5 +1,5 @@
 import { isLate, type Adapter, type Item } from "@hub/core";
-import type { JobReport } from "@hub/adapter-prometheus";
+import type { JobReport, MachineUpdates } from "@hub/adapter-prometheus";
 
 const DAY = 86_400_000;
 const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -24,9 +24,34 @@ export function jobItem(j: JobReport, now: number): Item {
   };
 }
 
-/** Jobs on the machines (disk checks, updates, practice restores). Only the late ones go to the Inbox. */
-export function createJobsAdapter(reports: () => Promise<JobReport[]>, now: () => number = Date.now): Adapter & { all(): Promise<Item[]> } {
-  const all = async () => (await reports()).map((j) => jobItem(j, now())).sort((a, b) => a.title.localeCompare(b.title));
+/** A machine that needs a restart to finish its updates; null when it doesn't. */
+function restartItem(m: MachineUpdates): Item | null {
+  if (!m.restartSince) return null;
+  return {
+    id: `jobs:${m.node}:restart-${m.restartSince}`,
+    source: "jobs",
+    kind: "alert",
+    title: `System updates: ${m.node}`,
+    context: `since ${when.format(m.restartSince)}, to finish the installed updates${m.waiting ? ` · ${m.waiting} more wait` : ""}`,
+    time: new Date(m.restartSince).toISOString(),
+    status: "slow",
+    statusLabel: "Restart needed",
+    route: "needs_action",
+    actions: [],
+    href: "/automations",
+    meta: { when: "" },
+  };
+}
+
+/** Jobs on the machines (disk checks, updates, practice restores). Only what needs you goes to the Inbox. */
+export function createJobsAdapter(
+  reports: () => Promise<{ jobs: JobReport[]; updates: MachineUpdates[] }>,
+  now: () => number = Date.now,
+): Adapter & { all(): Promise<Item[]> } {
+  const all = async () => {
+    const { jobs, updates } = await reports();
+    return [...updates.flatMap((m) => restartItem(m) ?? []), ...jobs.map((j) => jobItem(j, now())).sort((a, b) => a.title.localeCompare(b.title))];
+  };
   return {
     id: "jobs",
     name: "Jobs",

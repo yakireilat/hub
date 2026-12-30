@@ -56,6 +56,21 @@ describe("the weekly email", () => {
     expect(e.text).toContain("✗ dozzle  11.6.7 → 11.6.8: It didn't become healthy.");
   });
 
+  it("says what the machines themselves wait for", () => {
+    const e = weekEmail({
+      ...quiet,
+      health: {
+        machines: [
+          { node: "core-01", waiting: 1, security: 0, restartSince: null },
+          { node: "niflheim", waiting: 35, security: 4, restartSince: Date.UTC(2026, 11, 25, 6) },
+        ],
+      },
+    });
+    expect(e.title).toBe("Your week: niflheim needs a restart");
+    expect(e.text).toContain("✓ core-01 system: 1 update waiting. None for security. To install: sudo apt update && sudo apt upgrade");
+    expect(e.text).toContain("! niflheim system: Restart needed. Since 25 December, to finish the installed updates. 35 more updates waiting, 4 for security. To install:");
+  });
+
   it("says so when a source didn't answer, and leaves out one that isn't set up", () => {
     const e = weekEmail({ ...quiet, health: { backups: [{ node: "niflheim", nights: null }], disk: null, certificate: null }, added: null });
     expect(e.title).toBe("Your week: niflheim backup unknown, disks unknown, certificate unknown");

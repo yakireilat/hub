@@ -7,11 +7,12 @@ import { createGoogleCalendar, type GoogleCalendar } from "@hub/adapter-google-c
 import { createMockAdapters } from "@hub/adapter-mock";
 import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { createSampleSeerr, createSeerrAdapter, createSeerrClient } from "@hub/adapter-seerr";
-import { jobReports, nodeMetrics } from "@hub/adapter-prometheus";
+import { jobReports, machineUpdates, nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
 import { createDocker, newerTags, pinnedImages, splitImage } from "@hub/adapter-docker";
 import { createAlerts, createOutbox, webhookSender, type LateAlert } from "./alerts";
 import { createBackupAdapter, readNights } from "./backup";
+import { createContainerWatch } from "./containers";
 import { createGone, createJobsAdapter } from "./jobs";
 import { createNotesAdapter } from "./notes";
 import { weekEmail, type UpdateRow, type WeekHealth } from "./updates-email";
@@ -79,6 +80,7 @@ interface State {
   /** The real n8n adapter, when N8N_API_KEY is set. */
   n8n?: ReturnType<typeof createN8nAdapter>;
   backups: Adapter;
+  containers: ReturnType<typeof createContainerWatch>;
   jobs: ReturnType<typeof createJobsAdapter>;
   /** Media requests: real when SEERR_API_KEY is set, samples on a hub with nothing connected, else none. */
   seerr?: ReturnType<typeof createSeerrAdapter>;
@@ -113,7 +115,12 @@ function state(): State {
     ? createN8nAdapter({ client: createN8nClient({ url: config.n8n.url, apiKey }), publicUrl: config.n8n.public_url, gone })
     : undefined;
   const backups = createBackupAdapter(config.backup);
-  const jobs = createJobsAdapter(async () => (config.prometheus ? jobReports(config.prometheus) : []));
+  const containers = createContainerWatch(() => containersPayload(), () => services());
+  const jobs = createJobsAdapter(async () => {
+    if (!config.prometheus) return { jobs: [], updates: [] };
+    const [reports, updates] = await Promise.all([jobReports(config.prometheus), machineUpdates(config.prometheus)]);
+    return { jobs: reports, updates };
+  });
   // Seerr is real once SEERR_API_KEY is set. Sample requests only while n8n is a sample too, so a hub in use never shows them.
   const seerrKey = process.env.SEERR_API_KEY;
   const seerrOpts = {
@@ -157,12 +164,13 @@ function state(): State {
       ...(seerr ? [seerr] : []),
       backups,
       jobs,
+      containers,
     ],
     config.inbox_rules,
     (items) => applyAcks(applySnoozes(items, db.snoozes(Date.now()), Date.now()), db.acks()),
     ackAction(db),
   );
-  g.__hubState = { hub, config, db, monitor, mockChecks, n8n, backups, jobs, seerr, calendar };
+  g.__hubState = { hub, config, db, monitor, mockChecks, n8n, backups, jobs, containers, seerr, calendar };
   return g.__hubState;
 }
 
@@ -193,6 +201,7 @@ export function startScheduler() {
           observe((await s.monitor.latest()).map((x) => ({ ...x, name: known.get(x.id)?.name ?? x.id, node: known.get(x.id)?.node })), Date.now());
         }
       }
+      void s.containers.look().catch((e) => console.error("containers not read", e));
       void outbox?.flush().catch((e) => console.error("late alerts not sent", e));
       // Prune, and maybe send the weekly email, about once an hour.
       if (ticks++ % Math.max(1, Math.round(3600 / INTERVAL_S)) === 0) {
@@ -768,13 +777,15 @@ const orNull = <T>(what: string, p: Promise<T>): Promise<T | null> =>
 
 /** The Health part of the weekly email: the last 7 days of checks and backups, the fullest disk, the certificate. */
 async function weekHealth(now: Date): Promise<WeekHealth> {
-  const { backup } = state().config;
+  const { backup, prometheus } = state().config;
   const { protocol, hostname } = new URL(PUBLIC_URL);
-  const [services, nodes, backups, certificate] = await Promise.all([
+  const [services, nodes, backups, certificate, machines] = await Promise.all([
     servicesPayload(),
     nodesPayload(),
     Promise.all(backup.map(async (b) => ({ node: b.node, nights: await orNull(`${b.node}'s backup log`, readFile(b.log, "utf8").then((log) => readNights(log, b, now, 7))) }))),
     protocol === "https:" ? orNull("certificate", certificateEnd(hostname).then((until) => ({ host: hostname, until }))) : undefined,
+    // Prometheus not answering already shows under Disks.
+    prometheus ? orNull("system updates", machineUpdates(prometheus)) : null,
   ]);
   const disks = nodes.nodes.flatMap((x) => (x.metrics?.disks ?? []).map((d) => ({ node: x.id, ...d })));
   return {
@@ -784,6 +795,7 @@ async function weekHealth(now: Date): Promise<WeekHealth> {
     backups,
     disk: nodes.sample || nodes.sources.prometheus === "off" ? undefined : (disks.sort((a, b) => b.pct - a.pct)[0] ?? null),
     certificate,
+    machines: machines ?? undefined,
   };
 }
 

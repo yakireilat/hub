@@ -19,6 +19,8 @@ export interface WeekHealth {
   disk?: { node: string; mount: string; pct: number } | null;
   /** When the certificate runs out. */
   certificate?: { host: string; until: Date } | null;
+  /** Each machine's own system updates; `restartSince` epoch ms, when it needs a restart to finish them. */
+  machines?: { node: string; waiting: number; security: number; restartSince: number | null }[];
 }
 
 export interface Week {
@@ -86,6 +88,19 @@ function healthRows(h: WeekHealth, now: Date): HealthRow[] {
       sub: last ? `Last one ${night.format(last.at)}, ${last.size}` : "None in the log",
       tone: missed ? "failed" : "up",
       alert: missed ? `${count(missed, label)} missed` : undefined,
+    });
+  }
+  for (const { node, waiting, security, restartSince } of h.machines ?? []) {
+    out.push({
+      label: `${node} system`,
+      value: restartSince ? "Restart needed" : waiting ? `${count(waiting, "update")} waiting` : "Up to date",
+      sub: [
+        ...(restartSince ? [`Since ${range.format(restartSince)}, to finish the installed updates`] : []),
+        ...(waiting ? [`${restartSince ? `${count(waiting, "more update")} waiting, ${security || "none"}` : security || "None"} for security. To install: sudo apt update && sudo apt upgrade`] : []),
+        ...(!restartSince && !waiting ? ["No restart needed"] : []),
+      ].join(". "),
+      tone: restartSince || security ? "slow" : "up",
+      alert: restartSince ? `${node} needs a restart` : security ? `${count(security, "security update")} waiting` : undefined,
     });
   }
   if (h.disk === null) silent("Disks", "Prometheus didn't answer");

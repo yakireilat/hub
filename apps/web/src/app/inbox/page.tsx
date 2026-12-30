@@ -18,7 +18,7 @@ const TABS: { tab: Tab; label: string }[] = [
 /** Captured notes have their own tab instead of FYI. */
 const tabOf = ({ item }: InboxEntry): Tab => (item.route === "fyi" && isCaptured(item) ? "notes" : item.route);
 
-const SOURCE_NAME: Record<string, string> = { n8n: "n8n", checks: "Services", calendar: "Calendar", vault: "Notes", notes: "Notes", backup: "Backups", jobs: "Jobs", seerr: "Seerr" };
+const SOURCE_NAME: Record<string, string> = { n8n: "n8n", checks: "Services", calendar: "Calendar", vault: "Notes", notes: "Notes", backup: "Backups", jobs: "Jobs", containers: "Containers", seerr: "Seerr" };
 const sourceName = (s: string) => SOURCE_NAME[s] ?? s;
 
 const DEFAULT_ROUTE: Record<Route, string> = {
