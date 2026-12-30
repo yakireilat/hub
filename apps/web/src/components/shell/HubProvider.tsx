@@ -59,7 +59,11 @@ export function HubProvider({ children }: { children: ReactNode }) {
         await refresh();
         return result;
       },
-      capture: (text) => client.capture(text),
+      async capture(text) {
+        const result = await client.capture(text);
+        void refresh();
+        return result;
+      },
     }),
     [client, commands, error, refresh, today],
   );

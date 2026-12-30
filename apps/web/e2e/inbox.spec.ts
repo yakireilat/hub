@@ -60,3 +60,38 @@ test("Inbox: acknowledging moves an item to FYI, off Today, and back", async ({ 
   await page.getByRole("tab", { name: /Needs action/ }).click();
   await expect(invite).toBeVisible();
 });
+
+test("Capture saves a note that waits in the Inbox until it's done, and Done can be undone", async ({ page, isMobile }) => {
+  const text = `water the plants ${isMobile ? "phone" : "desktop"} ${Date.now()}`;
+  await page.goto("/");
+  await page.locator("#capture").fill(text);
+  await page.getByRole("button", { name: "Save capture" }).click();
+  await expect(page.getByTestId("toast")).toContainText("Captured");
+  await expect(page.locator("#capture")).toHaveValue("");
+
+  // Saved on the server: still there on a fresh load.
+  await page.goto("/inbox?tab=notes");
+  await expect(page.getByRole("tab", { name: /Notes/ })).toHaveAttribute("aria-selected", "true");
+  const note = page.getByRole("button", { name: new RegExp(`^${text}`) });
+  const detail = page.getByRole("complementary", { name: "Item detail" });
+  await note.click();
+  await expect(detail).toContainText("You captured it today");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await detail.getByRole("button", { name: "Done" }).click();
+  await expect(note).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(note).toBeVisible();
+  await note.click();
+  await detail.getByRole("button", { name: "Done" }).click();
+  await expect(note).toHaveCount(0);
+});
+
+test("Capture keeps the text when it can't be saved", async ({ page }) => {
+  await page.goto("/");
+  await page.route("**/api/v1/capture", (r) => r.abort());
+  await page.locator("#capture").fill("don't lose me");
+  await page.getByRole("button", { name: "Save capture" }).click();
+  await expect(page.getByTestId("toast")).toContainText("Not saved");
+  await expect(page.locator("#capture")).toHaveValue("don't lose me");
+});

@@ -35,10 +35,51 @@ export function createAlerts(after: number, send: Send) {
   };
 }
 
-/** Posts to the n8n "hub-notify" webhook, the same one deploy.sh uses; n8n sends the email. */
-export function webhookSender(url: string, token: string): Send {
+export interface LateAlert {
+  /** When it happened, epoch ms. */
+  at: number;
+  title: string;
+  level: "error" | "info";
+  message: string;
+}
+
+const stamp = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** Keeps alerts that couldn't go out. `flush`, called every check round, sends them as one email once it can. */
+export function createOutbox(send: Send, store: { get(): LateAlert[]; set(late: LateAlert[]): void }, now = Date.now) {
+  let flushing = false;
+  const outbox: Send = async (title, level, message) => {
+    const at = now();
+    // While older ones wait, new ones join them, so they arrive in order and together.
+    if (!store.get().length && (await send(title, level, message))) return true;
+    store.set([...store.get(), { at, title, level, message }]);
+    return false;
+  };
+  async function flush() {
+    const late = store.get();
+    if (flushing || !late.length) return;
+    flushing = true;
+    try {
+      const title = late.length === 1 ? `${late[0]!.title} (sent late)` : `${late.length} alerts from while email was down`;
+      const lines = late.map((l) => `${stamp.format(l.at)} · ${l.title}. ${l.message}`);
+      const level = late.some((l) => l.level === "error") ? "error" : "info";
+      // Alerts that came in meanwhile stay for the next round.
+      if (await send(title, level, ["This couldn't be sent when it happened.", "", ...lines].join("\n"))) store.set(store.get().slice(late.length));
+    } finally {
+      flushing = false;
+    }
+  }
+  return { send: outbox, flush };
+}
+
+/**
+ * Posts to the n8n "hub-notify" webhook, the same one deploy.sh uses; n8n sends the email. n8n accepts the
+ * message before it sends it, so `mailServer` first checks that an email can leave at all.
+ */
+export function webhookSender(url: string, token: string, mailServer: () => Promise<void>): Send {
   return async (title, level, message, html) => {
     try {
+      await mailServer();
       const r = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json", "x-hub-token": token },

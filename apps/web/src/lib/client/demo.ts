@@ -17,7 +17,7 @@ import {
   type ServiceInput,
   type WorkflowView,
 } from "@hub/core";
-import { captureResult } from "@/lib/capture";
+import { capture, createNotesAdapter, type Note, type NoteStore } from "@/lib/notes";
 import { hubChecks, readPrefs, updateView } from "@/lib/updates";
 import type { HubClient, SaveResult } from "./types";
 
@@ -84,8 +84,18 @@ export function createDemoClient(): HubClient {
   const mocks = createMockAdapters().filter((m) => m.id !== "checks");
   const snoozes = new Map<string, number>();
   const acks = new Map<string, number>();
+  const notes: (Note & { done?: boolean })[] = [{ id: 1, text: "Renew the domain in January", at: Date.now() - 3 * 3_600_000 }];
+  const noteStore: NoteStore = {
+    notes: () => notes.filter((n) => !n.done),
+    addNote: (text) => void notes.push({ id: notes.length + 1, text, at: Date.now() }),
+    setNoteDone(id, done) {
+      const n = notes.find((x) => x.id === id);
+      if (n) n.done = done;
+      return !!n;
+    },
+  };
   const hub = createHub(
-    [...mocks, monitor.adapter],
+    [...mocks, monitor.adapter, createNotesAdapter(noteStore)],
     [],
     (items) => applyAcks(applySnoozes(items, snoozes, Date.now()), acks),
     ackAction({ acknowledge: (id) => acks.set(id, Date.now()), unacknowledge: (id) => acks.delete(id) }),
@@ -123,7 +133,7 @@ export function createDemoClient(): HubClient {
     today: () => hub.today(),
     commands: () => hub.commands(),
     act: (itemId, actionId) => hub.act(itemId, actionId),
-    capture: async (text) => captureResult(text),
+    capture: async (text) => capture(noteStore, text),
     services: async () => ({
       services: await monitor.views(),
       nodes,

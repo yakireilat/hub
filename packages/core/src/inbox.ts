@@ -3,8 +3,15 @@ import type { InboxRule } from "./config";
 import type { Item } from "./item";
 import { describeRule } from "./rules";
 
-/** The Inbox holds things that happened, not things that just are: runs, alerts, invites, services in trouble. */
+/** A note captured in the hub. */
+export const isCaptured = (i: Item) => i.source === "notes";
+
+/**
+ * The Inbox holds things that happened, not things that just are: runs, alerts, invites, services in
+ * trouble. Captured notes wait there too, until they're done.
+ */
 export function isInboxItem(i: Item): boolean {
+  if (isCaptured(i)) return true;
   if (i.kind === "run" || i.kind === "alert" || i.kind === "invite") return true;
   return i.kind === "service" && (i.status === "failed" || i.status === "slow");
 }

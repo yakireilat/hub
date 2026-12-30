@@ -3,6 +3,8 @@ import type { Item } from "./item";
 export interface ActResult {
   ok: boolean;
   message: string;
+  /** The action on the same item that takes this one back; the UI offers it as Undo. */
+  undo?: string;
 }
 
 /** A palette command an adapter contributes. */

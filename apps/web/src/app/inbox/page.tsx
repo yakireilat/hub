@@ -1,19 +1,24 @@
 "use client";
 
-import { tomorrowMorning, type InboxEntry, type InboxPayload, type Route } from "@hub/core";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { isCaptured, tomorrowMorning, type InboxEntry, type InboxPayload, type Route } from "@hub/core";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState, useTransition } from "react";
 import { Item } from "@/components/item/Item";
 import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 import { hhmm, longDay } from "@/lib/format";
 
-const TABS: { route: Route; label: string }[] = [
-  { route: "needs_action", label: "Needs action" },
-  { route: "fyi", label: "FYI" },
-  { route: "snoozed", label: "Snoozed" },
+type Tab = Route | "notes";
+const TABS: { tab: Tab; label: string }[] = [
+  { tab: "needs_action", label: "Needs action" },
+  { tab: "fyi", label: "FYI" },
+  { tab: "notes", label: "Notes" },
+  { tab: "snoozed", label: "Snoozed" },
 ];
+/** Captured notes have their own tab instead of FYI. */
+const tabOf = ({ item }: InboxEntry): Tab => (item.route === "fyi" && isCaptured(item) ? "notes" : item.route);
 
-const SOURCE_NAME: Record<string, string> = { n8n: "n8n", checks: "Services", calendar: "Calendar", vault: "Notes" };
+const SOURCE_NAME: Record<string, string> = { n8n: "n8n", checks: "Services", calendar: "Calendar", vault: "Notes", notes: "Notes", backup: "Backups" };
 const sourceName = (s: string) => SOURCE_NAME[s] ?? s;
 
 const DEFAULT_ROUTE: Record<Route, string> = {
@@ -84,14 +89,17 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
             </button>
           </>
         )}
-        <a
-          href={item.href}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider"
-        >
-          Open in {sourceName(item.source)}
-        </a>
+        {/* Items that live in the hub itself link nowhere else. */}
+        {!item.href.startsWith("/") && (
+          <a
+            href={item.href}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider"
+          >
+            {isCaptured(item) ? "Open link" : `Open in ${sourceName(item.source)}`}
+          </a>
+        )}
       </div>
       <section aria-labelledby="why" className="flex flex-col gap-1.5 rounded-[18px] bg-surface p-4">
         <h3 id="why" className="label-caps">
@@ -106,6 +114,8 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
         )}
         {entry.rule ? (
           <p className="font-mono text-[13px] text-fg-soft">{entry.rule}</p>
+        ) : isCaptured(item) ? (
+          <p className="text-sm text-muted">You captured it {when(Date.parse(item.time))}. It stays until you mark it done.</p>
         ) : (
           !entry.acknowledgedAt && (
             <p className="text-sm text-muted">
@@ -119,11 +129,12 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
   );
 }
 
-export default function InboxPage() {
+function Inbox() {
   const { client, today } = useHub();
+  const params = useSearchParams();
   const [data, setData] = useState<InboxPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Route>("needs_action");
+  const [tab, setTab] = useState<Tab>("needs_action");
   const [source, setSource] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -142,6 +153,11 @@ export default function InboxPage() {
     return () => window.clearInterval(t);
   }, [reload, today]);
 
+  // Where the palette's notes lead.
+  useEffect(() => {
+    if (params.get("tab") === "notes") setTab("notes");
+  }, [params]);
+
   if (error && !data) {
     return (
       <p role="alert" className="rounded-[18px] bg-surface p-4">
@@ -151,8 +167,9 @@ export default function InboxPage() {
   }
   if (!data) return <div aria-busy="true" aria-label="Loading the Inbox" className="h-64 animate-pulse rounded-[18px] bg-surface" />;
 
-  const count = (r: Route) => data.entries.filter((e) => e.item.route === r).length;
-  const shown = data.entries.filter((e) => e.item.route === tab && (!source || e.item.source === source));
+  const count = (t: Tab) => data.entries.filter((e) => tabOf(e) === t).length;
+  const shown = data.entries.filter((e) => tabOf(e) === tab && (tab === "notes" || !source || e.item.source === source));
+  const sources = data.sources.filter((s) => s !== "notes");
   const current = shown.find((e) => e.item.id === selected) ?? shown[0];
 
   return (
@@ -162,25 +179,25 @@ export default function InboxPage() {
       <div role="tablist" aria-label="Inbox views" className="flex w-fit flex-wrap gap-0.5 rounded-[10px] bg-raised p-0.5 text-[13px] font-medium">
         {TABS.map((t) => (
           <button
-            key={t.route}
+            key={t.tab}
             type="button"
             role="tab"
-            aria-selected={tab === t.route}
+            aria-selected={tab === t.tab}
             onClick={() => {
-              setTab(t.route);
+              setTab(t.tab);
               setSelected(null);
             }}
-            className={`min-h-9 rounded-[8px] px-3.5 ${tab === t.route ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
+            className={`min-h-9 rounded-[8px] px-3.5 ${tab === t.tab ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
           >
-            {t.label} <span className="tabular-nums text-muted">{count(t.route)}</span>
+            {t.label} <span className="tabular-nums text-muted">{count(t.tab)}</span>
           </button>
         ))}
       </div>
 
-      {data.sources.length > 1 && (
+      {sources.length > 1 && tab !== "notes" && (
         <div role="group" aria-label="Sources" className="flex flex-wrap items-center gap-2 text-[13px]">
           <span className="text-muted">Sources</span>
-          {[null, ...data.sources].map((s) => (
+          {[null, ...sources].map((s) => (
             <button
               key={s ?? "all"}
               type="button"
@@ -204,6 +221,8 @@ export default function InboxPage() {
                 </>
               ) : tab === "snoozed" ? (
                 "Nothing is snoozed."
+              ) : tab === "notes" ? (
+                "No notes. What you capture on Today waits here until it's done."
               ) : (
                 "Nothing here."
               )}
@@ -234,5 +253,13 @@ export default function InboxPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function InboxPage() {
+  return (
+    <Suspense>
+      <Inbox />
+    </Suspense>
   );
 }

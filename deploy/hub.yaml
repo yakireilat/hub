@@ -41,6 +41,12 @@ services:
   - { name: BookOrbit, node: niflheim, url: https://books.mesh.net, health: http://100.100.101.100:3010/api/v1/health }
   - { name: FlareSolverr, node: niflheim, url: "http://100.100.101.100:8191", health: "http://100.100.101.100:8191/health" }
 
+  # Reached the way n8n sends email, so this is down exactly when emails can't leave.
+  - { name: Internet, node: core-01, url: https://speed.cloudflare.com, health: "tcp://smtp.gmail.com:465", slow_ms: 3000 }
+
+# The nightly backup (/etc/cron.d/mesh-backup, 03:30): a night without an "ok" line in its log by `due` needs you.
+backup: { log: /logs/mesh-backup.log, node: core-01, due: "05:00" }
+
 inbox_rules:
   # A core-01 service down needs you; the other nodes are often off on purpose, so they stay FYI.
   - match: { source: checks, status: error, node: core-01 }

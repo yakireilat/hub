@@ -54,3 +54,6 @@
 - The chosen theme no longer falls back to light on some reloads: a browser extension editing the page early made React rebuild the document and drop the theme; it is put back before paint.
 - home.mesh.net redirects to the hub and its landing page is gone, with /api/public/status, which only that page used. Addresses that don't exist under mesh.net now show the hub's error page.
 - Inbox: Acknowledge. An item you know about moves from Needs action to FYI, marked, and off Today; a new failure needs you again (a service: once it was up in between). Also in the palette and as the API actions acknowledge / unacknowledge.
+- Capture saves notes (it only said so before): they wait under Notes in the Inbox until they're done, with Undo. They stay off Today, which the TV reads without signing in.
+- The nightly backup in the Inbox: a quiet line with size and how many of the last 14 nights worked, and Needs action for each night without a good one by 05:00 (`backup` in hub.yaml; the log is mounted read-only).
+- Alerts that can't be emailed wait and go out as one email, with their times, once email works again; the weekly updates email waits for the internet too. Internet is a service now, so its outages are in Incidents.

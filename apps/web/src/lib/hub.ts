@@ -8,7 +8,9 @@ import { createN8nAdapter, createN8nClient } from "@hub/adapter-n8n";
 import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
 import { createDocker, newerTags, pinnedImages, splitImage } from "@hub/adapter-docker";
-import { createAlerts, webhookSender } from "./alerts";
+import { createAlerts, createOutbox, webhookSender, type LateAlert } from "./alerts";
+import { createBackupAdapter } from "./backup";
+import { createNotesAdapter } from "./notes";
 import { updatesEmail, type UpdateRow } from "./updates-email";
 import { hubChecks, readPrefs, updateView, type CheckResult } from "./updates";
 import {
@@ -116,7 +118,14 @@ function state(): State {
   };
   const replaced = new Set(["checks", "calendar", ...(n8n ? ["n8n"] : [])]);
   const hub = createHub(
-    [...mocks.filter((m) => !replaced.has(m.id)), checks, calendarAdapter, ...(n8n ? [n8n] : [])],
+    [
+      ...mocks.filter((m) => !replaced.has(m.id)),
+      checks,
+      calendarAdapter,
+      createNotesAdapter(db),
+      ...(n8n ? [n8n] : []),
+      ...(config.backup ? [createBackupAdapter(config.backup)] : []),
+    ],
     config.inbox_rules,
     (items) => applyAcks(applySnoozes(items, db.snoozes(Date.now()), Date.now()), db.acks()),
     ackAction(db),
@@ -139,7 +148,10 @@ export function startScheduler() {
   let ticks = 0;
   // Email through n8n when a service fails HUB_ALERT_AFTER checks in a row (default 3) and when it recovers.
   const send = notifySender();
-  const observe = send ? createAlerts(Number(process.env.HUB_ALERT_AFTER) || 3, send) : null;
+  const outbox = send
+    ? createOutbox(send, { get: () => setting<LateAlert[]>(LATE_ALERTS, []), set: (late) => s.db.setSetting(LATE_ALERTS, late.length ? JSON.stringify(late) : null) })
+    : null;
+  const observe = outbox ? createAlerts(Number(process.env.HUB_ALERT_AFTER) || 3, outbox.send) : null;
   const tick = async () => {
     try {
       if (s.monitor.services().length) {
@@ -149,6 +161,7 @@ export function startScheduler() {
           observe((await s.monitor.latest()).map((x) => ({ ...x, name: names.get(x.id) ?? x.id })), Date.now());
         }
       }
+      void outbox?.flush().catch((e) => console.error("late alerts not sent", e));
       // Prune, and maybe send the weekly updates email, about once an hour.
       if (ticks++ % Math.max(1, Math.round(3600 / INTERVAL_S)) === 0) {
         // Not awaited: checking every registry takes a minute or so, and the service checks shouldn't wait.
@@ -503,12 +516,16 @@ export async function restartContainer(node: string, name: string): Promise<ActR
   }
 }
 
+/** Rejects while core-01 can't reach the server n8n sends email through. */
+const mailServer = () => probe(new URL("tcp://smtp.gmail.com:465"), 5_000);
+
 /** The n8n "hub-notify" webhook from .env (HUB_NOTIFY_WEBHOOK), or null when it isn't set. */
 function notifySender() {
   const hook = process.env.HUB_NOTIFY_WEBHOOK;
-  return hook ? webhookSender(hook, process.env.HUB_NOTIFY_TOKEN ?? "") : null;
+  return hook ? webhookSender(hook, process.env.HUB_NOTIFY_TOKEN ?? "", mailServer) : null;
 }
 
+const LATE_ALERTS = "alerts.late";
 const SENT_WEEK = "updates.sent_week";
 const LAST_CHECK = "updates.last_check";
 const PREFS = "updates.prefs";
@@ -691,6 +708,8 @@ export async function updatesDigest({ now = new Date(), test = false } = {}): Pr
   if (!test && (now.getUTCDay() !== 0 || now.getUTCHours() < 8 || hubDb().getSetting(SENT_WEEK) === week)) {
     return { ok: true, message: "Not due." };
   }
+  // Offline, neither the registries nor the email would work: the next hourly try takes over.
+  if (!test && !(await mailServer().then(() => true, () => false))) return { ok: false, message: "No internet; trying again within the hour." };
   // Marked before the check, so a slow or failing round can't run twice in one week.
   if (!test) hubDb().setSetting(SENT_WEEK, week);
   if (!test || lastCheck().at === null) await checkUpdates();

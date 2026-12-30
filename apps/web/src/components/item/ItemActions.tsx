@@ -9,6 +9,10 @@ export function ItemActions({ itemId, actions, href }: { itemId: string; actions
   const [pending, start] = useTransition();
   const toast = useToast();
   const { act } = useHub();
+  const run = async (actionId: string) => {
+    const r = await act(itemId, actionId);
+    toast({ ...r, action: r.undo ? { label: "Undo", run: () => void run(r.undo!) } : undefined });
+  };
 
   return (
     <div className="mt-1.5 flex flex-wrap gap-2">
@@ -28,7 +32,7 @@ export function ItemActions({ itemId, actions, href }: { itemId: string; actions
             key={a.id}
             type="button"
             disabled={pending}
-            onClick={() => start(async () => toast(await act(itemId, a.id)))}
+            onClick={() => start(() => run(a.id))}
             className={
               a.primary
                 ? "min-h-11 rounded-full bg-accent hover:bg-accent-soft px-3.5 text-sm font-semibold text-on-accent disabled:opacity-60"

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { createAlerts } from "./alerts";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { describe, expect, it, vi } from "vitest";
+import { createAlerts, createOutbox, webhookSender, type LateAlert } from "./alerts";
 
 describe("alerts", () => {
   it("alerts after N failed checks in a row, once, and again on recovery; blips stay quiet", () => {
@@ -17,5 +19,47 @@ describe("alerts", () => {
       "error: Jellyfin is down — Jellyfin has failed 3 checks in a row.",
       "info: Jellyfin is back — Jellyfin answers again after 5 min down.",
     ]);
+  });
+
+  it("keeps what can't be sent, and sends it as one email with times once it can", async () => {
+    const sent: string[] = [];
+    let online = false;
+    let late: LateAlert[] = [];
+    let now = new Date("2026-12-21T20:25:00").getTime();
+    const box = createOutbox(
+      async (title, level, message) => (online ? (sent.push(`${level}: ${title}\n${message}`), true) : false),
+      { get: () => late, set: (v) => (late = v) },
+      () => now,
+    );
+    // A whole node going away at once, as on 21 December.
+    await Promise.all([box.send("Sonarr is down", "error", "Failed 3 checks in a row."), box.send("Radarr is down", "error", "Failed 3 checks in a row.")]);
+    now += 5 * 60_000;
+    await box.flush(); // still offline
+    expect([sent.length, late.length]).toEqual([0, 2]);
+
+    online = true;
+    await box.send("Internet is back", "info", "Answers again."); // joins the ones waiting
+    await Promise.all([box.flush(), box.flush()]);
+    expect(late).toEqual([]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(/^error: 3 alerts from while email was down\n/);
+    expect(sent[0]).toContain("21 Dec, 20:25 · Sonarr is down. Failed 3 checks in a row.");
+    expect(sent[0]).toContain("21 Dec, 20:30 · Internet is back. Answers again.");
+
+    await box.send("Gitea is down", "error", "Failed."); // back to normal: straight out
+    expect(sent[1]).toBe("error: Gitea is down\nFailed.");
+  });
+
+  it("doesn't hand n8n an email it couldn't send", async () => {
+    let posts = 0;
+    const server = createServer((_req, res) => (posts++, res.end("ok"))).listen(0);
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await webhookSender(url, "t", async () => { throw new Error("Unreachable"); })("a", "info", "b")).toBe(false);
+    expect(posts).toBe(0);
+    expect(await webhookSender(url, "t", async () => {})("a", "info", "b")).toBe(true);
+    expect(posts).toBe(1);
+    quiet.mockRestore();
+    server.close();
   });
 });

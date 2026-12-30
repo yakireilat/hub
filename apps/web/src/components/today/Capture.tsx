@@ -23,7 +23,8 @@ export function Capture() {
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await capture(text);
+          // Whatever goes wrong, the text stays in the box.
+          const r = await capture(text).catch(() => ({ ok: false, message: "Not saved: can't reach the hub" }));
           toast(r);
           if (r.ok) setText("");
         });

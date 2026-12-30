@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { CheckStore } from "@hub/adapter-checks";
+import type { NoteStore } from "./notes";
 import type { AuditEntry, CheckSample, ApiScope, StoredService, TokenView, UptimeBucket } from "@hub/core";
 
 const HOUR = 3_600_000;
@@ -36,9 +37,10 @@ const MIGRATIONS = [
      path TEXT NOT NULL, access TEXT NOT NULL, result TEXT NOT NULL, status INTEGER NOT NULL);
    CREATE INDEX api_audit_by_time ON api_audit (at)`,
   `CREATE TABLE acks (item_id TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
+  `CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL, at INTEGER NOT NULL, done_at INTEGER)`,
 ];
 
-export interface HubDb extends CheckStore {
+export interface HubDb extends CheckStore, NoteStore {
   /** Always present here: SQLite sums the history itself (see CheckStore.summary). */
   summary: NonNullable<CheckStore["summary"]>;
   services(): StoredService[];
@@ -232,6 +234,15 @@ export function openDb(file = path.join(process.env.HUB_DATA_DIR ?? "./data", "h
     },
     unacknowledge(itemId) {
       db.prepare("DELETE FROM acks WHERE item_id = ?").run(itemId);
+    },
+    notes() {
+      return (db.prepare("SELECT id, text, at FROM notes WHERE done_at IS NULL ORDER BY id").all() as { id: number; text: string; at: number }[]).map((n) => ({ ...n }));
+    },
+    addNote(text) {
+      db.prepare("INSERT INTO notes (text, at) VALUES (?, ?)").run(text, Date.now());
+    },
+    setNoteDone(id, done) {
+      return Number(db.prepare("UPDATE notes SET done_at = ? WHERE id = ?").run(done ? Date.now() : null, id).changes) > 0;
     },
     getSetting(key) {
       const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
