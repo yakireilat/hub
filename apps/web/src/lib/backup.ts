@@ -10,32 +10,38 @@ const short = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short",
 const base: Pick<Item, "source" | "kind" | "title" | "actions" | "href"> = { source: "backup", kind: "alert", title: "Nightly backup", actions: [], href: "/inbox" };
 
 /**
- * The nightly backup as one item. The log has a "YYYY-MM-DD HH:MM:SS ok SIZE" line per good night and whatever
- * the tools printed otherwise. A night without a good line by `due` needs you, as a new item each night, so
- * acknowledging one night doesn't hide the next.
+ * Reads the backup's log: a "YYYY-MM-DD HH:MM:SS ok SIZE" line per good night and whatever the tools printed
+ * otherwise. `kept` = how many of the last `nights` nights worked, up to the last one `due` by now.
  */
-export function backupItem(log: string, cfg: Pick<BackupConfig, "node" | "due">, now: Date): Item {
+export function readNights(log: string, cfg: Pick<BackupConfig, "due">, now: Date, nights: number) {
   const lines = log.split("\n");
   const good = lines.flatMap((l, line) => {
     const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ok (\S+)/.exec(l);
-    return m ? [{ line, day: m[1]!, at: new Date(`${m[1]}T${m[2]}`), size: m[3]! }] : [];
+    return m ? [{ line, day: m[1]!, at: new Date(`${m[1]}T${m[2]}`), size: m[3]!.replace(/([MG])$/, " $1B") }] : [];
   });
-  const last = good.at(-1);
 
   const [h, m] = cfg.due.split(":").map(Number);
   const due = new Date(now);
   due.setHours(h!, m, 0, 0);
   if (due > now) due.setDate(due.getDate() - 1);
 
+  const days = new Set(good.map((g) => g.day));
+  const kept = Array.from({ length: nights }, (_, i) => {
+    const d = new Date(due);
+    d.setDate(d.getDate() - i);
+    return days.has(day(d));
+  }).filter(Boolean).length;
+  return { lines, due, kept, last: good.at(-1) };
+}
+
+/**
+ * The nightly backup as one item. A night without a good line by `due` needs you, as a new item each night, so
+ * acknowledging one night doesn't hide the next.
+ */
+export function backupItem(log: string, cfg: Pick<BackupConfig, "node" | "due">, now: Date): Item {
+  const { lines, due, kept, last } = readNights(log, cfg, now, NIGHTS);
   if (last && last.day >= day(due)) {
-    const days = new Set(good.map((g) => g.day));
-    const kept = Array.from({ length: NIGHTS }, (_, i) => {
-      const d = new Date(due);
-      d.setDate(d.getDate() - i);
-      return days.has(day(d));
-    }).filter(Boolean).length;
-    const size = last.size.replace(/([MG])$/, " $1B");
-    return { ...base, id: "backup:ok", context: `${cfg.node} · ${size} · ${kept} of the last ${NIGHTS} nights`, time: last.at.toISOString(), status: "up", statusLabel: "Done", route: "fyi" };
+    return { ...base, id: "backup:ok", context: `${cfg.node} · ${last.size} · ${kept} of the last ${NIGHTS} nights`, time: last.at.toISOString(), status: "up", statusLabel: "Done", route: "fyi" };
   }
   const why = lines.slice((last?.line ?? -1) + 1).find((l) => /unreachable|fatal|error|denied|cannot|could not|failed|no space/i.test(l));
   return {

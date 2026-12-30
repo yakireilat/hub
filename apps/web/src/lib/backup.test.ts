@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backupItem, createBackupAdapter } from "./backup";
+import { backupItem, createBackupAdapter, readNights } from "./backup";
 
 // As core-01 wrote it in December 2026, when the internet was gone for two nights.
 const LOG = `remote: warning: GH001: Large files detected.
@@ -12,6 +12,10 @@ const cfg = { node: "core-01", due: "05:00" };
 const at = (s: string) => new Date(s); // local time, like the log
 
 describe("nightly backup", () => {
+  it("counts the good nights of a week, missed ones left out", () => {
+    expect(readNights(LOG, cfg, at("2026-12-20T10:00:00"), 7)).toMatchObject({ kept: 2, last: { size: "705 MB" } });
+  });
+
   it("is one quiet line while last night's is there", () => {
     expect(backupItem(LOG, cfg, at("2026-12-19T12:00:00"))).toMatchObject({
       id: "backup:ok", route: "fyi", status: "up", context: "core-01 · 705 MB · 2 of the last 14 nights",

@@ -1,21 +1,80 @@
 import { describe, expect, it } from "vitest";
-import { updatesEmail } from "./updates-email";
+import { weekEmail, type Week } from "./updates-email";
 
-describe("updates email", () => {
-  it("groups rows by node, escapes names, and says when nothing is behind", () => {
-    const e = updatesEmail(
-      [
-        { name: "radarr", image: "lscr.io/linuxserver/radarr:7.0.3", nodes: ["niflheim"], current: "7.0.3", newest: "7.0.4" },
-        { name: "<n8n>", image: "n8nio/n8n:2.46.4", nodes: ["core-01"], current: "2.46.4", newest: "2.47.0" },
-      ],
-      32,
-      "https://hub.mesh.net/containers",
-    );
-    expect(e.title).toBe("Updates: 2 images can be updated");
+const now = new Date("2027-01-03T10:00:00");
+const ago = (days: number, minutes = 0) => now.getTime() - days * 86_400_000 + minutes * 60_000;
+const quiet: Week = {
+  now,
+  hub: "https://hub.test",
+  health: {
+    services: { total: 25, down: [], outages: [] },
+    backups: { kept: 7, last: { at: new Date("2027-01-03T03:38:00"), size: "735 MB" } },
+    disk: { node: "niflheim", mount: "/mnt/media", pct: 23.5 },
+    certificate: { host: "hub.test", until: new Date("2028-11-23T16:38:19Z") },
+  },
+  rows: [],
+  watched: 32,
+};
+const update = { name: "radarr", image: "lscr.io/linuxserver/radarr:7.0.3", nodes: ["niflheim"], current: "7.0.3", newest: "7.0.4" };
+
+describe("the weekly email", () => {
+  it("is only Health in a quiet week, without the certificate while it has long to go", () => {
+    const e = weekEmail(quiet);
+    expect(e.title).toBe("Your week: all good");
+    expect(e.text).toContain("✓ Services: 25 of 25 up. No outages");
+    expect(e.text).toContain("✓ Nightly backups: 7 of 7. Last one Sunday 03:38, 735 MB");
+    expect(e.text).toContain("✓ Fullest disk: 24% full. niflheim, /mnt/media");
+    for (const left of ["Certificate", "UPDATES", "NEW TO WATCH"]) expect(e.text).not.toContain(left);
+    for (const left of ["Certificate", "Updates", "New to watch"]) expect(e.html).not.toContain(left);
+  });
+
+  it("puts what went wrong in the subject", () => {
+    const e = weekEmail({
+      ...quiet,
+      health: {
+        services: {
+          total: 25,
+          down: ["Sonarr"],
+          outages: [
+            { name: "Radarr", start: ago(2), end: ago(2, 5) },
+            { name: "Sonarr", start: ago(0, -90), end: null },
+            { name: "Radarr", start: ago(1), end: ago(1, 7) },
+          ],
+        },
+        backups: { kept: 5 },
+        disk: { node: "core-01", mount: "/", pct: 91 },
+        certificate: { host: "hub.test", until: new Date(ago(-41)) },
+      },
+      applied: [{ name: "dozzle", from: "11.6.7", to: "11.6.8", ok: false, message: "It didn't become healthy." }],
+    });
+    expect(e.title).toBe("Your week: 1 service down, 2 backups missed, disk 91% full and 2 more");
+    expect(e.text).toContain("24 of 25 up. Down now: Sonarr. 3 outages: Sonarr 1 h, Radarr 12 min");
+    expect(e.text).toContain("✗ dozzle  11.6.7 → 11.6.8: It didn't become healthy.");
+  });
+
+  it("says so when a source didn't answer, and leaves out one that isn't set up", () => {
+    const e = weekEmail({ ...quiet, health: { backups: null, disk: null, certificate: null }, added: null });
+    expect(e.title).toBe("Your week: backups unknown, disks unknown, certificate unknown");
+    expect(e.text).not.toContain("Services");
+    expect(e.text).toContain("NEW TO WATCH\nSeerr didn't answer");
+  });
+
+  it("groups updates by node, escapes names, and names images it couldn't check", () => {
+    const n8n = { name: "<n8n>", image: "n8nio/n8n:2.46.4", nodes: ["core-01"], current: "2.46.4", newest: "2.47.0" };
+    const e = weekEmail({ ...quiet, rows: [update, n8n], unchecked: ["quay.io/x:1.0"] });
+    expect(e.title).toBe("Your week: 2 updates ready");
     expect(e.text).toContain("niflheim\n  radarr  7.0.3 → 7.0.4");
     expect(e.html).toContain("&#60;n8n&#62;");
-    expect(e.html.indexOf("core-01")).toBeLessThan(e.html.indexOf("niflheim"));
-    expect(updatesEmail([], 32, "https://hub.mesh.net/containers").text).toContain("All 32 watched images");
-    expect(updatesEmail([], 32, "https://hub.mesh.net/containers", undefined, ["quay.io/x:1.0"]).html).toContain("Couldn't check: quay.io/x:1.0");
+    expect(e.html.indexOf(">core-01<")).toBeLessThan(e.html.indexOf(">niflheim<"));
+    expect(e.html).toContain("Couldn't check: quay.io/x:1.0".replace("'", "&#39;"));
+  });
+
+  it("lists what is new to watch, up to a dozen", () => {
+    const added = Array.from({ length: 14 }, (_, i) => ({ title: `Film ${i + 1} (1927)`, kind: "Movie" }));
+    const e = weekEmail({ ...quiet, added });
+    expect(e.text).toContain("NEW TO WATCH\n  Film 1 (1927), movie");
+    expect(e.text).toContain("  Film 12 (1927), movie\n  and 2 more");
+    expect(e.html).not.toContain("Film 13");
+    expect(weekEmail({ ...quiet, added: [] }).text).not.toContain("NEW TO WATCH");
   });
 });

@@ -39,6 +39,8 @@ export interface SeerrTitle {
 export interface SeerrClient {
   requests(filter: "pending" | "failed" | "all"): Promise<SeerrRequest[]>;
   title(type: "movie" | "tv", tmdbId: number): Promise<SeerrTitle>;
+  /** What the library got last, newest first: movies, and series when their first episodes came. */
+  added(): Promise<{ mediaType: "movie" | "tv"; tmdbId: number; mediaAddedAt: string }[]>;
   /** Free bytes on the disk Radarr saves to, or null. */
   freeBytes(): Promise<number | null>;
   send(id: number, action: SeerrAction): Promise<void>;
@@ -72,6 +74,8 @@ export function createSeerrClient(opts: { url: string; apiKey: string; fetchFn?:
   return {
     // ponytail: the newest 100 of each; page through them if anyone needs older history here.
     requests: async (filter) => (await call<{ results: SeerrRequest[] }>(`/request?take=100&sort=added&filter=${filter}`)).results,
+    added: async () =>
+      (await call<{ results: { mediaType: "movie" | "tv"; tmdbId: number; mediaAddedAt: string }[] }>("/media?take=100&filter=allavailable&sort=mediaAdded")).results,
     async title(type, tmdbId) {
       const d = await call<{ title?: string; name?: string; releaseDate?: string; firstAirDate?: string; posterPath?: string | null }>(`/${type}/${tmdbId}`);
       const poster = d.posterPath?.replace(/^\//, "") ?? "";
@@ -114,6 +118,12 @@ function kindOf(r: SeerrRequest): string {
   if (!s.length) return "Series";
   if (s.length > 3) return `Series, ${s.length} seasons`;
   return `Series, ${s.length > 1 ? "seasons" : "season"} ${s.join(", ")}`;
+}
+
+/** "Metropolis (1927)", or "Movie 123" while its title is unknown. */
+function nameWithYear(t: SeerrTitle, type: "movie" | "tv", tmdbId: number): string {
+  const name = t.title || `${type === "tv" ? "Series" : "Movie"} ${tmdbId}`;
+  return t.year ? `${name} (${t.year})` : name;
 }
 
 /** Seerr falls back to the email address for people without a name; the hub shows only the part before the @. */
@@ -162,7 +172,11 @@ export function createSeerrAdapter(opts: {
   undoMs?: number;
   sample?: boolean;
   now?: () => number;
-}): Adapter & { media(): Promise<MediaPayload> } {
+}): Adapter & {
+  media(): Promise<MediaPayload>;
+  /** Movies and series new in the library since `since` (epoch ms), newest first. */
+  added(since: number): Promise<{ title: string; kind: string }[]>;
+} {
   const { client } = opts;
   const now = opts.now ?? Date.now;
   const undoMs = opts.undoMs ?? 10_000;
@@ -192,7 +206,7 @@ export function createSeerrAdapter(opts: {
     return free.value;
   }
 
-  async function titleOf(r: SeerrRequest): Promise<SeerrTitle> {
+  async function titleOf(r: { type: "movie" | "tv"; media: { tmdbId: number } }): Promise<SeerrTitle> {
     const key = `${r.type}/${r.media.tmdbId}`;
     const known = titles.get(key);
     if (known) return known;
@@ -213,13 +227,12 @@ export function createSeerrAdapter(opts: {
     const p = outcome === "approved" && !hold ? progressOf((r.is4k ? r.media.downloadStatus4k : r.media.downloadStatus) ?? []) : null;
     const by = nameOf(r);
     const needsYou = outcome === "waiting" || (outcome === "failed" && now() - Date.parse(r.updatedAt) < FAILED_NEEDS_YOU_MS);
-    const name = t.title || `${r.type === "tv" ? "Series" : "Movie"} ${r.media.tmdbId}`;
     return {
       // A new failure is a new item, so an acknowledged one doesn't hide it.
       id: outcome === "failed" ? `seerr:${r.id}:${Date.parse(r.updatedAt)}` : `seerr:${r.id}`,
       source: "seerr",
       kind: "request",
-      title: t.year ? `${name} (${t.year})` : name,
+      title: nameWithYear(t, r.type, r.media.tmdbId),
       context: [problem, p?.left, kindOf(r) + (r.is4k ? " in 4K" : ""), outcome === "waiting" ? `${by} asked` : by].filter(Boolean).join(" · "),
       time: r.createdAt,
       ...LOOK[outcome],
@@ -240,6 +253,16 @@ export function createSeerrAdapter(opts: {
       ...(t.poster && opts.posterUrl ? { image: opts.posterUrl(t.poster) } : {}),
       meta: { outcome, by },
     };
+  }
+
+  async function added(since: number) {
+    const fresh = (await client.added()).filter((m) => Date.parse(m.mediaAddedAt) >= since);
+    return Promise.all(
+      fresh.map(async (m) => ({
+        title: nameWithYear(await titleOf({ type: m.mediaType, media: m }), m.mediaType, m.tmdbId),
+        kind: m.mediaType === "tv" ? "Series" : "Movie",
+      })),
+    );
   }
 
   /** What belongs in the Inbox: requests waiting for you, and failed ones. */
@@ -345,6 +368,7 @@ export function createSeerrAdapter(opts: {
       { id: "seerr:open", label: "Open Seerr", keywords: ["media", "requests", "jellyseerr"], scope: "nav", href: pub },
     ],
     media,
+    added,
   };
 }
 
@@ -382,6 +406,7 @@ export function createSampleSeerr(now: () => number = Date.now): SeerrClient {
   return {
     requests: async (filter) => structuredClone(requests.filter((r) => filter === "all" || r.status === (filter === "pending" ? 1 : 4))),
     title: async (_type, id) => ({ title: titles[id - 1]![1], year: titles[id - 1]![2] }),
+    added: async () => [],
     freeBytes: async () => 350 * 1024 ** 3,
     async send(id, action) {
       const r = requests.find((x) => x.id === id);

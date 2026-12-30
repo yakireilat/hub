@@ -24,6 +24,8 @@ function fakeSeerr(requests: SeerrRequest[], down = false) {
       r.status = decide[2] === "decline" ? 3 : 2;
       return Response.json(r);
     }
+    if (path.startsWith("/media?"))
+      return Response.json({ results: [{ mediaType: "tv", tmdbId: 9, mediaAddedAt: iso(1) }, { mediaType: "movie", tmdbId: 8, mediaAddedAt: iso(6) }, { mediaType: "movie", tmdbId: 7, mediaAddedAt: iso(8) }] });
     if (path.startsWith("/movie/")) return Response.json({ title: `Film ${path.slice(7)}`, releaseDate: "1927-01-10", posterPath: "/poster1.jpg" });
     if (path.startsWith("/tv/")) return Response.json({ name: "Show", firstAirDate: "1915-11-13", posterPath: "https://elsewhere.test/x.jpg" });
     if (path === "/service/radarr") return Response.json([{ id: 0, isDefault: true, activeDirectory: "/movies" }]);
@@ -43,6 +45,11 @@ beforeEach(() => void vi.useFakeTimers({ now: NOW }));
 afterEach(() => void vi.useRealTimers());
 
 describe("Seerr adapter", () => {
+  it("lists what is new in the library since a moment, and says when Seerr doesn't answer", async () => {
+    expect(await fakeSeerr([]).adapter.added(NOW - 7 * 86_400_000)).toEqual([{ title: "Show (1915)", kind: "Series" }, { title: "Film 8 (1927)", kind: "Movie" }]);
+    await expect(fakeSeerr([], true).adapter.added(0)).rejects.toThrow("Seerr didn't answer");
+  });
+
   it("asks for a yes or no on waiting requests, with who asked, a poster and the free space", async () => {
     const { adapter } = fakeSeerr([req(1, 1), req(2, 5, { status: 5 })]);
     const items = await adapter.read();

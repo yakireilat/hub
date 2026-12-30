@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import net from "node:net";
+import tls from "node:tls";
 import type { Probe } from "@hub/adapter-checks";
 
 // Host names and IP addresses only, so nothing can be read as a command-line option.
@@ -20,6 +21,20 @@ function tcp(host: string, port: number, timeoutMs: number): Promise<void> {
     socket.once("error", (e: NodeJS.ErrnoException) =>
       done(new Error(e.code === "ECONNREFUSED" ? `Port ${port} refused` : e.code === "ENOTFOUND" ? "Unknown host" : "Unreachable")),
     );
+  });
+}
+
+/** When the certificate a server shows runs out. Only that date is read, so an issuer Node doesn't know is fine. */
+export function certificateEnd(host: string, port = 443, timeoutMs = 5_000): Promise<Date> {
+  return new Promise((resolve, reject) => {
+    const socket = tls.connect({ host, port, servername: host, rejectUnauthorized: false }, () => {
+      const end = new Date(socket.getPeerCertificate().valid_to);
+      socket.destroy();
+      if (Number.isNaN(end.getTime())) reject(new Error("No certificate"));
+      else resolve(end);
+    });
+    socket.setTimeout(timeoutMs, () => socket.destroy(new Error(`No answer in ${timeoutMs / 1000} s`)));
+    socket.once("error", reject);
   });
 }
 

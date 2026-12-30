@@ -1,5 +1,6 @@
 import "server-only";
 import { existsSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createMonitor, detectService, type Monitor } from "@hub/adapter-checks";
 import { createGoogleCalendar, type GoogleCalendar } from "@hub/adapter-google-calendar";
@@ -10,9 +11,9 @@ import { nodeMetrics } from "@hub/adapter-prometheus";
 import { createTailscaleReader } from "@hub/adapter-tailscale";
 import { createDocker, newerTags, pinnedImages, splitImage } from "@hub/adapter-docker";
 import { createAlerts, createOutbox, webhookSender, type LateAlert } from "./alerts";
-import { createBackupAdapter } from "./backup";
+import { createBackupAdapter, readNights } from "./backup";
 import { createNotesAdapter } from "./notes";
-import { updatesEmail, type UpdateRow } from "./updates-email";
+import { weekEmail, type UpdateRow, type WeekHealth } from "./updates-email";
 import { hubChecks, readPrefs, updateView, type CheckResult } from "./updates";
 import {
   createHub,
@@ -51,7 +52,7 @@ import {
   type ServiceView,
 } from "@hub/core";
 import { openDb, type HubDb } from "./db";
-import { probe } from "./probes";
+import { certificateEnd, probe } from "./probes";
 
 /** hub.yaml from HUB_CONFIG, else HUB_DATA_DIR/hub.yaml. No file means defaults; a bad file throws. */
 /** Where the hub is reached from a browser; Google's sign-in comes back here. */
@@ -179,10 +180,10 @@ export function startScheduler() {
         }
       }
       void outbox?.flush().catch((e) => console.error("late alerts not sent", e));
-      // Prune, and maybe send the weekly updates email, about once an hour.
+      // Prune, and maybe send the weekly email, about once an hour.
       if (ticks++ % Math.max(1, Math.round(3600 / INTERVAL_S)) === 0) {
         // Not awaited: checking every registry takes a minute or so, and the service checks shouldn't wait.
-        void updatesDigest().catch((e) => console.error("updates email failed", e));
+        void updatesDigest().catch((e) => console.error("weekly email failed", e));
         s.db.prune(Date.now() - HISTORY_DAYS * 86_400_000);
         s.db.pruneAudit(Date.now() - s.config.api.audit_days * 86_400_000);
       }
@@ -721,10 +722,38 @@ export async function startUpdate(image: unknown): Promise<ActResult> {
   return { ok: true, message: `Updating ${view.name} to ${review.target}…` };
 }
 
+/** For the weekly email: what a source said, or null (and a line in the log) when it didn't answer. */
+const orNull = <T>(what: string, p: Promise<T>): Promise<T | null> =>
+  p.catch((e: unknown) => {
+    console.error(`weekly email, ${what}:`, e instanceof Error ? e.message : e);
+    return null;
+  });
+
+/** The Health part of the weekly email: the last 7 days of checks and backups, the fullest disk, the certificate. */
+async function weekHealth(now: Date): Promise<WeekHealth> {
+  const { backup } = state().config;
+  const { protocol, hostname } = new URL(PUBLIC_URL);
+  const [services, nodes, backups, certificate] = await Promise.all([
+    servicesPayload(),
+    nodesPayload(),
+    backup ? orNull("backups", readFile(backup.log, "utf8").then((log) => readNights(log, backup, now, 7))) : undefined,
+    protocol === "https:" ? orNull("certificate", certificateEnd(hostname).then((until) => ({ host: hostname, until }))) : undefined,
+  ]);
+  const disks = nodes.nodes.flatMap((x) => (x.metrics?.disks ?? []).map((d) => ({ node: x.id, ...d })));
+  return {
+    services: services.sample
+      ? undefined
+      : { total: services.services.length, down: services.services.filter((x) => x.status === "failed").map((x) => x.name), outages: services.incidents ?? [] },
+    backups,
+    disk: nodes.sample || nodes.sources.prometheus === "off" ? undefined : (disks.sort((a, b) => b.pct - a.pct)[0] ?? null),
+    certificate,
+  };
+}
+
 /**
- * The weekly updates email, Sundays after 08:00 UTC: reads the registries, then lists every watched image with a
- * version its preferences allow. Nothing to report, no email. `test` sends now from the last check (reading the
- * registries first if there is none), whatever the day, and changes nothing else.
+ * "Your week", the email that goes out every Sunday after 08:00 UTC: health of the last 7 days, updates (it reads the
+ * registries first, and applies the auto-updates), and what is new to watch once Seerr is connected. `test` sends
+ * now with the last registry check (reading them first if there is none), whatever the day, and changes nothing else.
  */
 export async function updatesDigest({ now = new Date(), test = false } = {}): Promise<ActResult> {
   const week = new Date(now.getTime() - now.getUTCDay() * 86_400_000).toISOString().slice(0, 10);
@@ -736,6 +765,9 @@ export async function updatesDigest({ now = new Date(), test = false } = {}): Pr
   // Marked before the check, so a slow or failing round can't run twice in one week.
   if (!test) hubDb().setSetting(SENT_WEEK, week);
   if (!test || lastCheck().at === null) await checkUpdates();
+  // Before the auto-updates: the restarts they cause aren't outages.
+  const { seerr } = state();
+  const [health, added] = await Promise.all([weekHealth(now), seerr ? orNull("Seerr", seerr.added(now.getTime() - 7 * 86_400_000)) : undefined]);
   // Auto-update: images set to it, whose review passes with no warning (so never a major version), one at a time.
   const applied: (UpdateOutcome & { name: string })[] = [];
   if (!test) {
@@ -748,12 +780,11 @@ export async function updatesDigest({ now = new Date(), test = false } = {}): Pr
   const watched = images.filter((i) => i.monitor);
   const rows: UpdateRow[] = watched.flatMap((i) => (i.available ? [{ name: i.name, image: i.image, nodes: i.nodes, current: i.current, newest: i.available }] : []));
   const unchecked = [...errors.map((e) => `${e.node} (no Docker proxy answer)`), ...watched.filter((i) => i.error).map((i) => i.image)];
-  if (!test && !rows.length && !unchecked.length && !applied.length) return { ok: true, message: "Nothing to update; no email." };
   const send = notifySender();
   if (!send) return { ok: false, message: "HUB_NOTIFY_WEBHOOK isn't set, so there is nowhere to send it." };
-  const note = test ? "Test send. The real one comes on Sundays, and only when something can be updated." : undefined;
-  const e = updatesEmail(rows, watched.length, `${PUBLIC_URL}/updates`, note, unchecked, applied);
+  const note = test ? "Test send. The real one comes every Sunday." : undefined;
+  const e = weekEmail({ now, health, rows, watched: watched.length, unchecked, applied, added, note, hub: PUBLIC_URL });
   return (await send(e.title, applied.some((a) => !a.ok) ? "error" : "info", e.text, e.html))
-    ? { ok: true, message: `Sent: ${rows.length} to update of ${watched.length} watched${unchecked.length ? `, ${unchecked.length} not checked` : ""}.` }
+    ? { ok: true, message: `Sent "Your week": ${rows.length} to update of ${watched.length} watched${unchecked.length ? `, ${unchecked.length} not checked` : ""}.` }
     : { ok: false, message: "n8n didn't take it; see hub-web's log." };
 }

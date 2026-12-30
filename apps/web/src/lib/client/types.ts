@@ -42,7 +42,7 @@ export interface HubClient {
   /** Starts a registry check; the answer says checking: true until it's done. */
   checkUpdates(): Promise<UpdatesPayload>;
   setUpdatePrefs(repo: string, prefs: Partial<UpdatePrefs>): Promise<ActResult>;
-  /** Sends the weekly updates email now, marked as a test. */
+  /** Sends the weekly email ("Your week") now, marked as a test. */
   sendUpdatesTest(): Promise<ActResult>;
   /** What updating an image would do, and what blocks it. Takes a few seconds: it asks the nodes. */
   reviewUpdate(image: string): Promise<UpdateReview>;

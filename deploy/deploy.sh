@@ -18,7 +18,8 @@ cd "$(dirname "$0")"
 up() { HUB_IMAGE=$1 docker compose up -d --build --wait --wait-timeout 180 --remove-orphans; }
 
 # Email through n8n's "hub-notify" webhook (n8n sends it with its Gmail credential) when .env has
-# HUB_NOTIFY_WEBHOOK. Sent from inside hub-web, which shares the mesh network with n8n. Never fails the deploy.
+# HUB_NOTIFY_WEBHOOK. Only for a deploy that failed; one that worked is quiet. Sent from inside hub-web,
+# which shares the mesh network with n8n. Never fails the deploy.
 notify() {
   local url token
   url=$(sed -n 's/^HUB_NOTIFY_WEBHOOK=//p' .env 2>/dev/null || true)
@@ -87,7 +88,6 @@ if up "$new"; then
   echo "$new" > .image
   rm -rf rollback
   echo "deployed $new"
-  notify "Hub deployed" "info" "${new##*:} is live on core-01."
   exit 0
 fi
 
