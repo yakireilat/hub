@@ -63,3 +63,4 @@
 - Nightly backups: `backup` in hub.yaml is a list now, one log per node. niflheim's settings backup is watched as well as core-01's, each as its own item with the node in its title, and its own line in the Sunday email.
 - Faster releases: CI builds the image on the branch and Deploy uses it when all of CI passed on that commit (otherwise it runs CI first); no unused Docker layer cache, lighter Playwright install.
 - niflheim's Docker proxy and hub-updater are reached over the cable between the two machines (10.0.0.2) instead of the tailnet, like Maintainerr.
+- Outage emails: services that go down (or come back) in the same check round share one email, with the machine in its title when they all run on it.

@@ -21,6 +21,22 @@ describe("alerts", () => {
     ]);
   });
 
+  it("sends one email when a whole machine goes away, and one when it is back", () => {
+    const sent: string[] = [];
+    const observe = createAlerts(3, async (title, level, message) => (sent.push(`${level}: ${title}\n${message}`), true));
+    const round = (status: "up" | "failed", at: number, other: "up" | "failed" = "up") =>
+      observe([{ id: "s", name: "Sonarr", node: "niflheim", status }, { id: "r", name: "Radarr", node: "niflheim", status }, { id: "g", name: "Gitea", node: "core-01", status: other }], at * 60_000);
+    for (const at of [0, 1, 2, 3, 4]) round("failed", at);
+    round("up", 5);
+    expect(sent).toEqual([
+      "error: niflheim: 2 services are down\nThese failed 3 checks in a row:\n\nSonarr\nRadarr",
+      "info: niflheim: 2 services are back\nThese answer again:\n\nSonarr, after 5 min down\nRadarr, after 5 min down",
+    ]);
+    sent.length = 0;
+    for (const at of [0, 1, 2]) round("failed", at, "failed"); // two machines: no name in front
+    expect(sent.map((s) => s.split("\n")[0])).toEqual(["error: 3 services are down"]);
+  });
+
   it("keeps what can't be sent, and sends it as one email with times once it can", async () => {
     const sent: string[] = [];
     let online = false;

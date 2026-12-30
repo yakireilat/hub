@@ -175,8 +175,8 @@ export function startScheduler() {
       if (s.monitor.services().length) {
         await s.monitor.runRound();
         if (observe) {
-          const names = new Map(s.monitor.services().map((x) => [x.id, x.name]));
-          observe((await s.monitor.latest()).map((x) => ({ ...x, name: names.get(x.id) ?? x.id })), Date.now());
+          const known = new Map(s.monitor.services().map((x) => [x.id, x]));
+          observe((await s.monitor.latest()).map((x) => ({ ...x, name: known.get(x.id)?.name ?? x.id, node: known.get(x.id)?.node })), Date.now());
         }
       }
       void outbox?.flush().catch((e) => console.error("late alerts not sent", e));
