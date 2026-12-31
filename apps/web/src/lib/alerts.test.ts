@@ -37,6 +37,27 @@ describe("alerts", () => {
     expect(sent.map((s) => s.split("\n")[0])).toEqual(["error: 3 services are down"]);
   });
 
+  it("waits for the last service of an outage before saying they are back, 15 minutes at most", () => {
+    const sent: string[] = [];
+    const observe = createAlerts(3, async (title, level, message) => (sent.push(`${level}: ${title}\n${message}`), true));
+    /** Minute each one answers again. */
+    const run = (up: Record<string, number>, until: number) => {
+      for (let at = 0; at <= until; at++) observe(Object.entries(up).map(([name, m]) => ({ id: name, name, node: "niflheim", status: at < m ? "failed" : "up" })), at * 60_000);
+    };
+    // niflheim's restart on 31 December: 10 emails before this.
+    run({ Radarr: 6, Sonarr: 7, Dozzle: 10, BookOrbit: 14 }, 20);
+    expect(sent).toEqual([
+      "error: niflheim: 4 services are down\nThese failed 3 checks in a row:\n\nRadarr\nSonarr\nDozzle\nBookOrbit",
+      "info: niflheim: 4 services are back\nThese answer again:\n\nRadarr, after 6 min down\nSonarr, after 7 min down\nDozzle, after 10 min down\nBookOrbit, after 14 min down",
+    ]);
+    sent.length = 0;
+    run({ Radarr: 6, Sonarr: 7, Dozzle: 60 }, 61); // one stays down: it doesn't hold the others' news for long
+    expect(sent.slice(1)).toEqual([
+      "info: niflheim: 2 services are back\nThese answer again:\n\nRadarr, after 6 min down\nSonarr, after 7 min down\n\nStill down: Dozzle.",
+      "info: Dozzle is back\nDozzle answers again after 1 h down.",
+    ]);
+  });
+
   it("keeps what can't be sent, and sends it as one email with times once it can", async () => {
     const sent: string[] = [];
     let online = false;

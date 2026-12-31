@@ -70,3 +70,4 @@
 - System updates: each machine reports how many updates wait and whether it needs a restart (through node-exporter). "Your week" shows both, and a needed restart is in the Inbox and on Automations.
 - deploy/machines: the jobs that run on core-01 and niflheim themselves (disk check, updates report, monthly practice restore), with setup.sh; each tells the hub when it went well. Woodpecker is switched off and no longer checked.
 - Restart needed: the date is when the first update asked for it, no longer moved forward by each later one (which also brought a dismissed notice back).
+- Outage emails: "back" waits until every service of the outage answers again (15 minutes at most, then it says what is still down), so an outage is two emails. niflheim's restart on 31 December sent ten.
