@@ -62,17 +62,17 @@ export function LogSheet({ container: c, onClose }: { container: ContainerView; 
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter lines"
             aria-label="Filter log lines"
-            className="min-h-9 w-40 rounded-[10px] bg-raised px-3 text-[13px] outline-none placeholder:text-muted"
+            className="min-h-9 w-40 rounded-[10px] border border-edge bg-raised px-3 text-[13px] outline-none placeholder:text-muted focus-visible:border-accent touch:min-h-11"
           />
           <button
             type="button"
             aria-pressed={live}
             onClick={() => setLive((l) => !l)}
-            className={`min-h-9 rounded-full px-3.5 text-[13px] font-medium ${live ? "bg-st-up/15 text-st-up" : "bg-raised text-muted"}`}
+            className={`min-h-9 touch:min-h-11 rounded-full px-3.5 text-[13px] font-medium ${live ? "bg-st-up/15 text-st-up" : "bg-raised text-muted"}`}
           >
             {live ? "● Live" : "◌ Paused"}
           </button>
-          <button type="button" onClick={() => dialog.current?.close()} className="min-h-9 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent">
+          <button type="button" onClick={() => dialog.current?.close()} className="min-h-9 touch:min-h-11 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent-soft">
             Done
           </button>
         </div>

@@ -4,12 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CommandPalette } from "@/components/palette/CommandPalette";
-import { NAV } from "@/lib/nav";
+import { MORE_PAGES, NAV, TABS } from "@/lib/nav";
 import { Icon, Logo } from "./icons";
 import { useHub } from "./HubProvider";
 import { ThemeToggle } from "./ThemeToggle";
-
-const MOBILE_TABS = ["today", "inbox", "calendar", "media", "services"];
 
 function typing(target: EventTarget | null) {
   const el = target as HTMLElement | null;
@@ -56,6 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [paletteOpen, router]);
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const activeTab = (href: string) => active(href) || (href === "/more" && MORE_PAGES.some((n) => active(n.href)));
 
   return (
     <div className="flex min-h-dvh">
@@ -76,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             href={n.href}
             aria-current={active(n.href) ? "page" : undefined}
             title={`g ${n.key}`}
-            className={`flex min-h-9 items-center gap-2.5 rounded-lg px-2 text-[14px] ${
+            className={`flex min-h-9 touch:min-h-11 items-center gap-2.5 rounded-lg px-2 text-[14px] ${
               active(n.href) ? "bg-accent/15 font-medium text-fg" : "text-fg-soft hover:bg-raised/70"
             }`}
           >
@@ -92,7 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex min-h-9 min-w-0 max-w-md flex-1 items-center gap-2 rounded-[10px] bg-raised/80 px-2.5 text-left text-muted"
+            className="flex min-h-9 touch:min-h-11 min-w-0 max-w-md flex-1 items-center gap-2 rounded-[10px] border border-edge bg-raised/80 px-2.5 text-left text-muted"
           >
             <Icon name="search" size={16} />
             <span className="flex-1 truncate">Search or run a command…</span>
@@ -108,12 +107,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Tabs"
         className="material fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-divider px-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
       >
-        {MOBILE_TABS.map((slug) => NAV.find((n) => n.slug === slug)!).map((n) => (
+        {TABS.map((n) => (
           <Link
             key={n.slug}
             href={n.href}
-            aria-current={active(n.href) ? "page" : undefined}
-            className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active(n.href) ? "text-accent" : "text-muted"}`}
+            aria-current={activeTab(n.href) ? "page" : undefined}
+            className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${activeTab(n.href) ? "text-accent" : "text-muted"}`}
           >
             <Icon name={n.slug} size={24} />
             {n.label}

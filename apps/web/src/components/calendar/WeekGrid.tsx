@@ -51,15 +51,15 @@ function EventBlock({
         width: `calc(${100 / lanes}% - 4px)`,
       }}
       className={`absolute z-10 flex flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-[12px] leading-tight hover:z-20 hover:shadow-lg focus-visible:z-20 ${
-        invite ? "border border-dashed border-st-info bg-surface text-fg" : "border-st-info bg-st-info/20 text-fg"
-      } ${past ? "opacity-60" : ""}`}
+        invite ? "border border-dashed border-st-info bg-surface" : past ? "border-edge bg-raised" : "border-st-info bg-st-info/20"
+      } ${past ? "text-muted" : "text-fg"}`}
     >
       <span className="truncate font-medium">
         {invite && <span className="text-st-info">Invite · </span>}
         {e.title}
       </span>
       {height >= 34 && (
-        <span className="truncate text-muted">
+        <span className={`truncate ${past ? "" : "text-fg-soft"}`}>
           {clock(tz, e.start)}–{clock(tz, e.end)}
           {e.location ? ` · ${e.location}` : ""}
         </span>
@@ -106,7 +106,7 @@ export function WeekGrid({
             <div key={d.date} className="flex flex-col items-center gap-0.5 border-l border-divider py-2" aria-label={longDate(d.date)}>
               <span className={`label-caps text-[11px]! ${isToday ? "text-accent!" : ""}`}>{weekdayShort(d.date)}</span>
               <span
-                className={`flex size-8 items-center justify-center rounded-full text-[17px] font-semibold ${isToday ? "bg-accent text-on-accent" : "text-fg"}`}
+                className={`flex size-8 items-center justify-center rounded-full text-[17px] font-semibold ${isToday ? "bg-fill text-on-accent" : "text-fg"}`}
               >
                 {dayNumber(d.date)}
               </span>

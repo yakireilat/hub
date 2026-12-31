@@ -9,7 +9,7 @@ import { auditItem, tokenItem, tokenState } from "@/components/settings/tokens";
 import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 
-const BTN = "min-h-11 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent hover:bg-divider";
+const BTN = "min-h-11 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent-soft hover:bg-divider";
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 function Settings() {
@@ -66,7 +66,7 @@ function Settings() {
             {live.length ? <span className="text-st-up">● {live.length} active</span> : <span className="text-st-idle">◌ none active</span>}
           </span>
           {!creating && (
-            <button type="button" onClick={() => setCreating(true)} className="ml-auto min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent hover:bg-accent-soft">
+            <button type="button" onClick={() => setCreating(true)} className="ml-auto min-h-11 rounded-full bg-fill px-4 font-semibold text-on-accent hover:bg-fill-hover">
               New token
             </button>
           )}

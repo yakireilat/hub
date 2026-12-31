@@ -62,11 +62,12 @@ export default function TodayPage() {
         <h1 className="text-[34px] font-bold leading-tight tracking-tight">{today.verdict}</h1>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile href="/inbox" label="Needs you" value={today.needs.length} tone={today.needs.length ? "text-st-failed" : "text-st-up"} />
-        <Tile href="/services" label="Services up" value={`${servicesUp}/${today.services.length}`} tone={servicesUp < today.services.length ? "text-st-slow" : "text-st-up"} />
-        <Tile href="/automations" label={`Runs today · ${today.runs.failed} failed`} value={today.runs.total} tone={today.runs.failed ? "text-st-failed" : "text-fg"} />
-        <Tile href="/calendar" label="Events left today" value={upcoming} tone="text-accent" />
+      {/* Phones: one card with four slim columns. From tablets up: a card each. */}
+      <div className="grid grid-cols-4 divide-x divide-divider rounded-[18px] bg-surface py-2 md:grid-cols-2 md:gap-3 md:divide-x-0 md:rounded-none md:bg-transparent md:py-0 lg:grid-cols-4">
+        <Tile href="/inbox" short="Need you" label="Needs you" value={today.needs.length} tone={today.needs.length ? "text-st-failed" : "text-st-up"} />
+        <Tile href="/services" short="Services" label="Services up" value={`${servicesUp}/${today.services.length}`} tone={servicesUp < today.services.length ? "text-st-slow" : "text-st-up"} />
+        <Tile href="/automations" short="Runs" label={`Runs today · ${today.runs.failed} failed`} value={today.runs.total} tone={today.runs.failed ? "text-st-failed" : "text-fg"} />
+        <Tile href="/calendar" short="Events" label="Events left today" value={upcoming} tone="text-accent" />
       </div>
 
       <div className="grid items-start gap-7 lg:grid-cols-2">
@@ -104,7 +105,7 @@ export default function TodayPage() {
           <h2 id="services" className="text-[20px] font-semibold tracking-tight">
             Services
           </h2>
-          <Link href="/services" className="text-[15px] text-accent hover:text-accent-soft">
+          <Link href="/services" className="inline-flex items-center text-[15px] text-accent hover:text-accent-soft touch:min-h-11">
             {moreServices > 0 ? `Open Services · ${moreServices} more` : "Open Services"}
           </Link>
         </div>
@@ -141,11 +142,18 @@ export default function TodayPage() {
   );
 }
 
-function Tile({ href, label, value, tone }: { href: string; label: string; value: number | string; tone: string }) {
+/** `short` is what a phone has room for; screen readers get the full label there too. */
+function Tile({ href, label, short, value, tone }: { href: string; label: string; short: string; value: number | string; tone: string }) {
   return (
-    <Link href={href} className="flex flex-col-reverse gap-0.5 rounded-[18px] bg-surface p-4 hover:bg-raised/60">
-      <span className="text-[13px] text-muted">{label}</span>
-      <span className={`text-[28px] font-semibold tabular-nums leading-none ${tone}`}>{value}</span>
+    <Link
+      href={href}
+      className="flex min-h-12 flex-col-reverse items-center justify-center gap-0.5 whitespace-nowrap md:items-stretch md:justify-start md:whitespace-normal md:rounded-[18px] md:bg-surface md:p-4 md:hover:bg-raised/60"
+    >
+      <span aria-hidden="true" className="text-[13px] text-muted md:hidden">
+        {short}
+      </span>
+      <span className="text-[13px] text-muted max-md:sr-only">{label}</span>
+      <span className={`text-[20px] font-semibold tabular-nums leading-none md:text-[28px] ${tone}`}>{value}</span>
     </Link>
   );
 }

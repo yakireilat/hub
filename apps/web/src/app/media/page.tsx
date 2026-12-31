@@ -107,7 +107,7 @@ export default function MediaPage() {
                   type="button"
                   aria-pressed={filter === f.outcome}
                   onClick={() => setFilter(f.outcome)}
-                  className={`min-h-11 rounded-full border px-3.5 md:min-h-9 ${filter === f.outcome ? "border-accent text-accent-soft" : "border-line text-fg-soft"}`}
+                  className={`min-h-9 touch:min-h-11 rounded-full border px-3.5 ${filter === f.outcome ? "border-accent text-accent-soft" : "border-line text-fg-soft"}`}
                 >
                   {f.label}
                 </button>
@@ -125,7 +125,7 @@ export default function MediaPage() {
               </ul>
             )}
             {matching.length > shown.length && (
-              <button type="button" onClick={() => setAll(true)} className="min-h-11 self-start rounded-full bg-raised px-3.5 text-sm font-medium text-accent hover:bg-divider">
+              <button type="button" onClick={() => setAll(true)} className="min-h-11 self-start rounded-full bg-raised px-3.5 text-sm font-medium text-accent-soft hover:bg-divider">
                 Show all {matching.length}
               </button>
             )}

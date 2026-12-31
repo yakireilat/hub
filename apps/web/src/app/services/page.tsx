@@ -146,14 +146,14 @@ function Services() {
           )}
         </p>
         </div>
-        <Link href="/containers" className="ml-auto inline-flex min-h-11 items-center rounded-full bg-raised px-4 font-medium text-accent hover:bg-divider">
+        <Link href="/containers" className="ml-auto inline-flex min-h-11 items-center rounded-full bg-raised px-4 font-medium text-accent-soft hover:bg-divider">
           Containers
         </Link>
         {!data.sample && !editing && (
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="min-h-11 rounded-full bg-raised px-4 font-medium text-accent hover:bg-divider"
+            className="min-h-11 rounded-full bg-raised px-4 font-medium text-accent-soft hover:bg-divider"
           >
             Edit services
           </button>
@@ -168,11 +168,11 @@ function Services() {
       )}
 
       {editing && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-[14px] bg-accent/12 px-4 py-2.5 text-[13px] text-accent">
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-[14px] bg-accent/12 px-4 py-2.5 text-[13px] text-accent-soft">
           <span className="flex-1">
             Editing. Changes save right away; removing a hub.yaml service only hides it here.
           </span>
-          <button type="button" onClick={() => setEditing(false)} className="min-h-9 rounded-full bg-accent hover:bg-accent-soft px-3 font-semibold text-on-accent">
+          <button type="button" onClick={() => setEditing(false)} className="min-h-9 touch:min-h-11 rounded-full bg-fill hover:bg-fill-hover px-3 font-semibold text-on-accent">
             Done
           </button>
         </div>
@@ -193,7 +193,7 @@ function Services() {
               role="radio"
               aria-checked={filter === f}
               onClick={() => setFilter(f)}
-              className={`min-h-8 rounded-[8px] px-4 ${filter === f ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
+              className={`min-h-8 touch:min-h-11 rounded-[8px] px-4 ${filter === f ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
             >
               {f === "all" ? "All" : `Issues · ${issues}`}
             </button>
@@ -253,7 +253,7 @@ function Services() {
                             type="button"
                             onClick={() => setEditId(s.id)}
                             aria-label={`Edit ${s.name}`}
-                            className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider"
+                            className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent-soft hover:bg-divider"
                           >
                             Edit
                           </button>

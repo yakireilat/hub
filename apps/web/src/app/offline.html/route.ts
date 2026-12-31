@@ -17,8 +17,8 @@ const html = `<!doctype html>
   h1{font-size:22px;margin:0}
   p{margin:0;color:${c.muted}}
   .st{color:${status.light.failed}}
-  button{min-height:44px;align-self:flex-start;padding:0 16px;border-radius:12px;border:0;background:${c.accent};color:${c.onAccent};font-weight:600;font-size:15px}
-  @media (prefers-color-scheme: dark){body{background:${d.ground};color:${d.text}}p{color:${d.muted}}.st{color:${status.dark.failed}}button{background:${d.accent}}}
+  button{min-height:44px;align-self:flex-start;padding:0 16px;border-radius:12px;border:0;background:${c.fill};color:${c.onAccent};font-weight:600;font-size:15px}
+  @media (prefers-color-scheme: dark){body{background:${d.ground};color:${d.text}}p{color:${d.muted}}.st{color:${status.dark.failed}}button{background:${d.fill}}}
 </style></head>
 <body><main>
   <h1><span class="st">■ Offline</span> · can't reach the hub</h1>

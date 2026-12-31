@@ -74,7 +74,7 @@ function Tile({ n, tailscaleOn }: { n: NodeView; tailscaleOn: boolean }) {
     .join(". ");
 
   return (
-    <article aria-label={`${n.id}. ${summary}`} className={`flex flex-col gap-3 rounded-[18px] bg-surface p-4 ${p?.status === "idle" ? "opacity-70" : ""}`} data-testid="node">
+    <article aria-label={`${n.id}. ${summary}`} className={`flex flex-col gap-3 rounded-[18px] bg-surface p-4 ${p?.status === "idle" ? "text-muted" : ""}`} data-testid="node">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-semibold">{n.id}</h3>
         {n.presence?.address && <span className="text-[11px] tabular-nums text-muted">{n.presence.address}</span>}

@@ -53,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   t.action!.run();
                   setToasts((all) => all.filter((x) => x.id !== t.id));
                 }}
-                className="min-h-9 rounded-full px-2.5 font-semibold text-accent hover:bg-raised"
+                className="min-h-9 touch:min-h-11 rounded-full px-2.5 font-semibold text-accent-soft hover:bg-raised"
               >
                 {t.action.label}
               </button>

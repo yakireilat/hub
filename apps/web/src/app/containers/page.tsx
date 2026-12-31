@@ -74,7 +74,7 @@ export default function ContainersPage() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter"
           aria-label="Filter containers"
-          className="ml-auto min-h-9 w-full rounded-[10px] bg-raised px-3 text-fg outline-none placeholder:text-muted sm:w-56"
+          className="ml-auto min-h-9 w-full rounded-[10px] border border-edge bg-raised px-3 text-fg outline-none placeholder:text-muted focus-visible:border-accent touch:min-h-11 sm:w-56"
         />
       </div>
 
@@ -115,7 +115,7 @@ export default function ContainersPage() {
                         type="button"
                         onClick={() => setLogs(c)}
                         aria-label={`Logs of ${c.name}`}
-                        className="min-h-9 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent hover:bg-divider"
+                        className="min-h-9 touch:min-h-11 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent-soft hover:bg-divider"
                       >
                         Logs
                       </button>
@@ -123,7 +123,7 @@ export default function ContainersPage() {
                         <button
                           type="button"
                           onClick={() => void restart(c)}
-                          className="min-h-9 rounded-full bg-st-failed px-3.5 text-[13px] font-semibold text-white"
+                          className="min-h-9 touch:min-h-11 rounded-full bg-st-failed px-3.5 text-[13px] font-semibold text-white"
                         >
                           Restart {c.name}?
                         </button>
@@ -133,7 +133,7 @@ export default function ContainersPage() {
                           disabled={busy === key}
                           onClick={() => setConfirm(key)}
                           aria-label={`Restart ${c.name}`}
-                          className="min-h-9 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent hover:bg-divider disabled:opacity-60"
+                          className="min-h-9 touch:min-h-11 rounded-full bg-raised px-3.5 text-[13px] font-medium text-accent-soft hover:bg-divider disabled:opacity-60"
                         >
                           {busy === key ? "Restarting…" : "Restart"}
                         </button>

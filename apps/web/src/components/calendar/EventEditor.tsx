@@ -7,7 +7,7 @@ import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 import { clock, dateOf, durationText, longDate } from "./time";
 
-const FIELD = "min-h-11 w-full rounded-[10px] border border-line bg-ground px-3 text-fg outline-none focus-visible:border-accent";
+const FIELD = "min-h-11 w-full rounded-[10px] border border-edge bg-ground px-3 text-fg outline-none focus-visible:border-accent";
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
 
 /** What the dialog shows: a new event (optionally at a slot), or an existing one. */
@@ -112,10 +112,10 @@ export function EventEditor({
                   : "Only the organiser can change this event."}
             </p>
             <div className="flex flex-wrap gap-2">
-              <a href={existing.href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
+              <a href={existing.href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-4 text-accent-soft hover:bg-divider">
                 Open in Google Calendar
               </a>
-              <button type="button" onClick={() => onClose(false)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
+              <button type="button" onClick={() => onClose(false)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent-soft hover:bg-divider">
                 Close
               </button>
             </div>
@@ -178,10 +178,10 @@ export function EventEditor({
             )}
             {error && <p className="text-[13px] text-st-failed">■ {error}</p>}
             <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={pending} className="min-h-11 rounded-full bg-accent hover:bg-accent-soft px-4 font-semibold text-on-accent disabled:opacity-60">
+              <button type="submit" disabled={pending} className="min-h-11 rounded-full bg-fill hover:bg-fill-hover px-4 font-semibold text-on-accent disabled:opacity-60">
                 {pending ? "Saving…" : existing ? "Save" : "Add event"}
               </button>
-              <button type="button" onClick={() => onClose(false)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
+              <button type="button" onClick={() => onClose(false)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent-soft hover:bg-divider">
                 Cancel
               </button>
               {existing && (

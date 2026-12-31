@@ -71,3 +71,4 @@
 - deploy/machines: the jobs that run on core-01 and niflheim themselves (disk check, updates report, monthly practice restore), with setup.sh; each tells the hub when it went well. Woodpecker is switched off and no longer checked.
 - Restart needed: the date is when the first update asked for it, no longer moved forward by each later one (which also brought a dismissed notice back).
 - Outage emails: "back" waits until every service of the outage answers again (15 minutes at most, then it says what is still down), so an outage is two emails. niflheim's restart on 31 December sent ten.
+- Readable blue and an easier phone: main buttons use a slightly darker blue (white text at 4.5:1), text fields have a visible edge, and faded text (offline machines, past events) is grey instead of see-through. On phones a More tab lists your apps and the screens without a tab, the four counters on Today are one slim row, and every control is at least 44 px high.

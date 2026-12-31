@@ -17,7 +17,7 @@ export function ItemActions({ itemId, actions, href, className = "" }: { itemId:
             href={href}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider"
+            className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent-soft hover:bg-divider"
           >
             {a.label}
           </a>
@@ -29,8 +29,8 @@ export function ItemActions({ itemId, actions, href, className = "" }: { itemId:
             onClick={() => start(() => run(itemId, a.id))}
             className={
               a.primary
-                ? "min-h-11 rounded-full bg-accent hover:bg-accent-soft px-3.5 text-sm font-semibold text-on-accent disabled:opacity-60"
-                : "min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
+                ? "min-h-11 rounded-full bg-fill hover:bg-fill-hover px-3.5 text-sm font-semibold text-on-accent disabled:opacity-60"
+                : "min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent-soft hover:bg-divider disabled:opacity-60"
             }
           >
             {a.label}

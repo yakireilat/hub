@@ -12,11 +12,11 @@ export function Agenda({ events, now }: { events: Item[]; now: Date }) {
       {rows.map(({ e, past }, i) => (
         <li key={e.id}>
           {i === nowIndex && <NowLine now={now} />}
-          <div className={`flex gap-3.5 px-3.5 py-2.5 ${past ? "opacity-55" : ""}`}>
+          <div className={`flex gap-3.5 px-3.5 py-2.5 ${past ? "text-muted" : ""}`}>
             <time dateTime={e.time} className="w-11 pt-px text-[13px] tabular-nums text-muted">
               {hhmm(e.time)}
             </time>
-            <span aria-hidden="true" className={`w-[3px] rounded-sm bg-current ${statusText[e.status]}`} />
+            <span aria-hidden="true" className={`w-[3px] rounded-sm bg-current ${past ? "text-edge" : statusText[e.status]}`} />
             <div className="flex flex-col gap-0.5">
               <span className="font-medium">{e.title}</span>
               <span className="text-[13px] text-muted">

@@ -10,7 +10,7 @@ import { Item } from "@/components/item/Item";
 import { useHub } from "@/components/shell/HubProvider";
 import { useToast } from "@/components/shell/Toast";
 
-const NAV_BTN = "min-h-11 rounded-full bg-raised px-3.5 font-medium text-accent hover:bg-divider";
+const NAV_BTN = "min-h-11 min-w-11 rounded-full bg-raised px-3.5 font-medium text-accent-soft hover:bg-divider";
 
 function Calendar() {
   const { client, refresh, today } = useHub();
@@ -64,7 +64,7 @@ function Calendar() {
         </p>
         <div className="ml-auto flex flex-wrap gap-2">
           {data.connected && (
-            <button type="button" onClick={() => setEditor({ kind: "new" })} className="min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent hover:bg-accent-soft">
+            <button type="button" onClick={() => setEditor({ kind: "new" })} className="min-h-11 rounded-full bg-fill px-4 font-semibold text-on-accent hover:bg-fill-hover">
               New event
             </button>
           )}
@@ -85,7 +85,7 @@ function Calendar() {
           ) : (
             data.configured &&
             client.calendarConnectHref && (
-              <a href={client.calendarConnectHref} className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-on-accent hover:bg-accent-soft">
+              <a href={client.calendarConnectHref} className="inline-flex min-h-11 items-center rounded-full bg-fill px-4 font-semibold text-on-accent hover:bg-fill-hover">
                 Connect Google Calendar
               </a>
             )
@@ -155,7 +155,7 @@ function Calendar() {
                     timeLabel={e.allDay ? "all day" : clock(data.timeZone, e.start)}
                     aside={
                       e.editable && data.connected ? (
-                        <button type="button" onClick={() => open(e)} aria-label={`Edit ${e.title}`} className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider">
+                        <button type="button" onClick={() => open(e)} aria-label={`Edit ${e.title}`} className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent-soft hover:bg-divider">
                           Edit
                         </button>
                       ) : undefined

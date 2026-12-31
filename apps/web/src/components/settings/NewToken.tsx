@@ -4,7 +4,7 @@ import { API_SCOPES, type ApiScope } from "@hub/core";
 import { useId, useState, useTransition } from "react";
 import { useHub } from "@/components/shell/HubProvider";
 
-const FIELD = "min-h-11 w-full rounded-[10px] border border-line bg-ground px-3 text-fg outline-none focus-visible:border-accent";
+const FIELD = "min-h-11 w-full rounded-[10px] border border-edge bg-ground px-3 text-fg outline-none focus-visible:border-accent";
 const EXPIRY = [
   { value: "30", label: "30 days" },
   { value: "90", label: "90 days" },
@@ -37,11 +37,11 @@ export function NewToken({ onDone }: { onDone: (created: boolean) => void }) {
             onClick={() => {
               void navigator.clipboard?.writeText(token.value).then(() => setCopied(true));
             }}
-            className="min-h-11 rounded-full bg-accent hover:bg-accent-soft px-4 font-semibold text-on-accent"
+            className="min-h-11 rounded-full bg-fill hover:bg-fill-hover px-4 font-semibold text-on-accent"
           >
             {copied ? "Copied" : "Copy token"}
           </button>
-          <button type="button" onClick={() => onDone(true)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
+          <button type="button" onClick={() => onDone(true)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent-soft hover:bg-divider">
             Done
           </button>
         </div>
@@ -102,10 +102,10 @@ export function NewToken({ onDone }: { onDone: (created: boolean) => void }) {
       </fieldset>
       {error && <p className="text-[13px] text-st-failed">■ {error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={pending} className="min-h-11 rounded-full bg-accent hover:bg-accent-soft px-4 font-semibold text-on-accent disabled:opacity-60">
+        <button type="submit" disabled={pending} className="min-h-11 rounded-full bg-fill hover:bg-fill-hover px-4 font-semibold text-on-accent disabled:opacity-60">
           {pending ? "Creating…" : "Create token"}
         </button>
-        <button type="button" onClick={() => onDone(false)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent hover:bg-divider">
+        <button type="button" onClick={() => onDone(false)} className="min-h-11 rounded-full bg-raised font-medium px-4 text-accent-soft hover:bg-divider">
           Cancel
         </button>
       </div>

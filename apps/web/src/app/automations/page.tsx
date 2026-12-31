@@ -60,7 +60,7 @@ function Workflow({ w, onChanged }: { w: WorkflowView; onChanged: () => void }) 
             <ol className="hidden items-center gap-1.5 md:flex" aria-label={`Last runs of ${w.name}`}>
               {w.recent.map((r) => (
                 <li key={r.id}>
-                  <a href={r.href} target="_blank" rel="noreferrer" title={`Run ${r.id}: ${RUN[r.status].word}, ${duration(r.startedAt)} ago`} className={`text-xs ${RUN[r.status].tone}`}>
+                  <a href={r.href} target="_blank" rel="noreferrer" title={`Run ${r.id}: ${RUN[r.status].word}, ${duration(r.startedAt)} ago`} className={`inline-flex items-center text-xs touch:min-h-11 ${RUN[r.status].tone}`}>
                     {RUN[r.status].shape}
                     <span className="sr-only">
                       Run {r.id} {RUN[r.status].word}
@@ -74,7 +74,7 @@ function Workflow({ w, onChanged }: { w: WorkflowView; onChanged: () => void }) 
                 type="button"
                 disabled={pending}
                 onClick={() => run(() => act(`n8n:exec:${last.id}`, "retry"))}
-                className="min-h-11 rounded-full bg-accent hover:bg-accent-soft px-3.5 text-[13px] font-semibold text-on-accent disabled:opacity-60"
+                className="min-h-11 rounded-full bg-fill hover:bg-fill-hover px-3.5 text-[13px] font-semibold text-on-accent disabled:opacity-60"
               >
                 Retry
               </button>
@@ -85,11 +85,11 @@ function Workflow({ w, onChanged }: { w: WorkflowView; onChanged: () => void }) 
               aria-label={`${w.name}: ${w.active ? "switch off" : "switch on"}`}
               disabled={pending}
               onClick={() => run(() => client.setWorkflowActive(w.id, !w.active))}
-              className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider disabled:opacity-60"
+              className="min-h-11 rounded-full bg-raised font-medium px-3 text-[13px] text-accent-soft hover:bg-divider disabled:opacity-60"
             >
               {w.active ? "Switch off" : "Switch on"}
             </button>
-            <a href={w.href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3 text-[13px] text-accent hover:bg-divider">
+            <a href={w.href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3 text-[13px] text-accent-soft hover:bg-divider">
               Open
             </a>
           </>

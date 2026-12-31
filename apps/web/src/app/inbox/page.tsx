@@ -55,7 +55,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
             type="button"
             disabled={pending}
             onClick={() => run(() => client.unsnooze(item.id))}
-            className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
+            className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent-soft hover:bg-divider disabled:opacity-60"
           >
             Unsnooze
           </button>
@@ -66,7 +66,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
                 type="button"
                 disabled={pending}
                 onClick={() => run(() => client.act(item.id, entry.acknowledgedAt ? "unacknowledge" : "acknowledge"))}
-                className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
+                className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent-soft hover:bg-divider disabled:opacity-60"
               >
                 {entry.acknowledgedAt ? "Back to Needs action" : "Acknowledge"}
               </button>
@@ -75,7 +75,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
               type="button"
               disabled={pending}
               onClick={() => run(() => client.snooze(item.id, Date.now() + 3_600_000))}
-              className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
+              className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent-soft hover:bg-divider disabled:opacity-60"
             >
               Snooze 1 h
             </button>
@@ -83,7 +83,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
               type="button"
               disabled={pending}
               onClick={() => run(() => client.snooze(item.id, tomorrowMorning(new Date())))}
-              className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider disabled:opacity-60"
+              className="min-h-11 rounded-full bg-raised font-medium px-3.5 text-sm text-accent-soft hover:bg-divider disabled:opacity-60"
             >
               Until tomorrow 09:00
             </button>
@@ -95,7 +95,7 @@ function Detail({ entry, onChanged }: { entry: InboxEntry; onChanged: () => void
             href={item.href}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent hover:bg-divider"
+            className="inline-flex min-h-11 items-center rounded-full bg-raised font-medium px-3.5 text-sm text-accent-soft hover:bg-divider"
           >
             {isCaptured(item) ? "Open link" : `Open in ${sourceName(item.source)}`}
           </a>
@@ -195,7 +195,7 @@ function Inbox() {
               setTab(t.tab);
               setSelected(null);
             }}
-            className={`min-h-9 rounded-[8px] px-3.5 ${tab === t.tab ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
+            className={`min-h-9 touch:min-h-11 rounded-[8px] px-2.5 sm:px-3.5 ${tab === t.tab ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
           >
             {t.label} <span className="tabular-nums text-muted">{count(t.tab)}</span>
           </button>
@@ -211,7 +211,7 @@ function Inbox() {
               type="button"
               aria-pressed={source === s}
               onClick={() => setSource(s)}
-              className={`min-h-9 rounded-full border px-3 ${source === s ? "border-accent text-accent-soft" : "border-line text-fg-soft"}`}
+              className={`min-h-9 touch:min-h-11 min-w-11 rounded-full border px-3 ${source === s ? "border-accent text-accent-soft" : "border-line text-fg-soft"}`}
             >
               {s ? sourceName(s) : "All"}
             </button>

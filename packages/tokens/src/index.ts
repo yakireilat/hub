@@ -12,11 +12,16 @@ export const color = {
     raised: "#2C2C2E",
     border: "rgba(84, 84, 88, 0.55)",
     divider: "rgba(84, 84, 88, 0.4)",
+    /** Around text fields, so the box stands out from its card or ground (3:1). */
+    edge: "#6E6E73",
     text: "#FFFFFF",
     textSoft: "#D1D1D6",
     muted: "#98989F",
     accent: "#0A84FF",
     accentSoft: "#409CFF",
+    /** Behind white text or a white icon, where `accent` is too light for them. */
+    fill: "#0A74E4",
+    fillHover: "#0A69CF",
     onAccent: "#FFFFFF",
     /** The mascot's hood: its left half, and the lit right half. */
     hood: "#636366",
@@ -29,12 +34,15 @@ export const color = {
     raised: "#E9E9EE",
     border: "rgba(60, 60, 67, 0.18)",
     divider: "rgba(60, 60, 67, 0.12)",
+    edge: "#7C7C81",
     text: "#000000",
     textSoft: "#3A3A3F",
-    /** Darker than the platform's secondary label, so 13 px text passes WCAG AA on white. */
-    muted: "#6C6C70",
+    /** Darker than the platform's secondary label, so 13 px text passes WCAG AA on white, on raised and on a selected row. */
+    muted: "#636367",
     accent: "#0062CC",
     accentSoft: "#004FA3",
+    fill: "#0062CC",
+    fillHover: "#004FA3",
     onAccent: "#FFFFFF",
     hood: "#2C2C2E",
     hoodLit: "#48484A",
@@ -44,7 +52,7 @@ export const color = {
 /** Status colours. Always shown with a shape and a word, never alone. */
 export const status = {
   dark: { up: "#30D158", slow: "#FF9F0A", failed: "#FF453A", info: "#64D2FF", idle: "#98989F" },
-  light: { up: "#248A3D", slow: "#B25000", failed: "#D70015", info: "#0071A4", idle: "#6C6C70" },
+  light: { up: "#248A3D", slow: "#B25000", failed: "#D70015", info: "#0071A4", idle: "#636367" },
 } as const;
 
 /** The device's own UI font: SF Pro on Apple devices, Segoe UI Variable on Windows, Roboto on Android. Never embedded. */

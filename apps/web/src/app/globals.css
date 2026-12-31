@@ -9,11 +9,14 @@
   --color-raised: var(--hub-raised);
   --color-line: var(--hub-border);
   --color-divider: var(--hub-divider);
+  --color-edge: var(--hub-edge);
   --color-fg: var(--hub-text);
   --color-fg-soft: var(--hub-text-soft);
   --color-muted: var(--hub-muted);
   --color-accent: var(--hub-accent);
   --color-accent-soft: var(--hub-accent-soft);
+  --color-fill: var(--hub-fill);
+  --color-fill-hover: var(--hub-fill-hover);
   --color-on-accent: var(--hub-on-accent);
   --color-st-up: var(--hub-up);
   --color-st-slow: var(--hub-slow);
@@ -22,6 +25,13 @@
   --color-st-idle: var(--hub-idle);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Phones and touch screens, where every control is at least 44 px high (`touch:min-h-11`). Computers keep the density. */
+@custom-variant touch {
+  @media (width < 48rem), (pointer: coarse) {
+    @slot;
+  }
 }
 
 /* In the base layer, so utilities such as focus-visible:outline-none can override it. */

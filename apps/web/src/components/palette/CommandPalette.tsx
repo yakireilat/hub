@@ -16,7 +16,7 @@ const SCOPES: { scope: Scope | "all"; prefix: string; label: string }[] = [
 ];
 
 const GROUPS: { scope: Scope; label: string; icon: string; tone: string }[] = [
-  { scope: "action", label: "Actions", icon: ">", tone: "text-accent" },
+  { scope: "action", label: "Actions", icon: ">", tone: "text-accent-soft" },
   { scope: "note", label: "Notes & docs", icon: "#", tone: "text-[#C49AF2]" },
   { scope: "calendar", label: "Calendar", icon: "@", tone: "text-st-info" },
   { scope: "service", label: "Services", icon: "/", tone: "text-st-up" },
@@ -31,6 +31,7 @@ const navCommands: HubCommand[] = [
     scope: "nav" as const,
     href: n.href,
   })),
+  { id: "nav:more", label: "Go to More", keywords: ["apps"], scope: "nav", href: "/more" },
   { id: "services:add", label: "Add a service", keywords: ["monitor", "new", "uptime"], scope: "service", href: "/services?add=1" },
   { id: "services:edit", label: "Edit services", keywords: ["remove", "delete", "monitor"], scope: "service", href: "/services?edit=1" },
   { id: "tokens:new", label: "Create an API token", keywords: ["api", "key", "settings", "system user"], scope: "action", href: "/settings?new=1" },
@@ -110,7 +111,7 @@ export function CommandPalette({
       contentClassName="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] md:inset-x-3 md:bottom-auto md:top-[12vh] md:mx-auto md:max-w-[640px] md:rounded-[22px] md:border md:border-line md:bg-surface/90 md:pt-0 md:shadow-[0_24px_80px_rgba(0,0,0,0.35)] md:backdrop-blur-2xl md:backdrop-saturate-150"
     >
       <div className="flex items-center gap-3 px-3 pb-2 pt-3">
-        <label className="flex min-h-11 flex-1 items-center gap-2 rounded-[12px] bg-raised px-3">
+        <label className="flex min-h-11 flex-1 items-center gap-2 rounded-[12px] border border-edge bg-raised px-3">
         <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-none text-muted">
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
@@ -143,11 +144,11 @@ export function CommandPalette({
             role="tab"
             aria-selected={scope === s.scope}
             onClick={() => setScope(s.scope)}
-            className={`min-h-8 flex-none whitespace-nowrap rounded-full px-3 text-[13px] font-medium ${
-              scope === s.scope ? "bg-accent text-on-accent" : "bg-raised text-fg-soft"
+            className={`min-h-8 min-w-11 flex-none whitespace-nowrap touch:min-h-11 rounded-full px-3 text-[13px] font-medium ${
+              scope === s.scope ? "bg-fill text-on-accent" : "bg-raised text-fg-soft"
             }`}
           >
-            {s.prefix && <span className="hidden opacity-60 md:inline">{s.prefix} </span>}
+            {s.prefix && <span className="hidden md:inline">{s.prefix} </span>}
             {s.label}
           </button>
         ))}

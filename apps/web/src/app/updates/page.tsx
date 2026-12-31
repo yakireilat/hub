@@ -15,7 +15,7 @@ const TRACKS: { value: UpdateTrack; label: string }[] = [
   { value: "minor", label: "Patches only" },
 ];
 
-const pill = "min-h-8 rounded-full bg-raised px-3 text-[13px] font-medium text-accent hover:bg-divider disabled:opacity-60";
+const pill = "min-h-8 touch:min-h-11 rounded-full bg-raised px-3 text-[13px] font-medium text-accent-soft hover:bg-divider disabled:opacity-60";
 
 export default function UpdatesPage() {
   const { client } = useHub();
@@ -114,7 +114,7 @@ export default function UpdatesPage() {
               role="radio"
               aria-checked={filter === f}
               onClick={() => setFilter(f)}
-              className={`min-h-8 rounded-[8px] px-4 ${filter === f ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
+              className={`min-h-8 touch:min-h-11 rounded-[8px] px-4 ${filter === f ? "bg-surface text-fg shadow-sm" : "text-muted"}`}
             >
               {label}
             </button>
@@ -126,7 +126,7 @@ export default function UpdatesPage() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter"
           aria-label="Filter images"
-          className="ml-auto min-h-9 w-full rounded-[10px] bg-raised px-3 text-fg outline-none placeholder:text-muted sm:w-56"
+          className="ml-auto min-h-9 w-full rounded-[10px] border border-edge bg-raised px-3 text-fg outline-none placeholder:text-muted focus-visible:border-accent touch:min-h-11 sm:w-56"
         />
       </div>
 
@@ -201,7 +201,7 @@ function Row({
   }
 
   return (
-    <li className={`flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-3 ${i.monitor ? "" : "opacity-60"}`}>
+    <li className={`flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-3 ${i.monitor ? "" : "text-muted"}`}>
       <span aria-hidden="true" className={`w-4 text-center text-xs ${i.error ? "text-st-failed" : i.available ? "text-accent" : "text-st-up"}`}>
         {i.error ? "■" : i.available ? "▲" : "●"}
       </span>
@@ -239,13 +239,13 @@ function Row({
       </span>
 
       <span className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:pl-7 sm:w-full sm:justify-end sm:pl-7">
-        <label className="flex min-h-8 items-center gap-2 text-[13px] text-muted">
+        <label className="flex min-h-8 items-center touch:min-h-11 gap-2 text-[13px] text-muted">
           <span className="sr-only">Versions that count for {i.name}</span>
           <select
             value={i.track}
             disabled={busy}
             onChange={(e) => onChange({ track: e.target.value as UpdateTrack })}
-            className="min-h-8 rounded-full bg-raised px-3 text-[13px] font-medium text-fg outline-none"
+            className="min-h-8 touch:min-h-11 rounded-full bg-raised px-3 text-[13px] font-medium text-fg outline-none"
           >
             {TRACKS.map((t) => (
               <option key={t.value} value={t.value}>
@@ -270,7 +270,7 @@ function Row({
             </button>
           )
         )}
-        <label className="flex min-h-8 items-center gap-1.5 text-[13px] text-muted">
+        <label className="flex min-h-8 items-center touch:min-h-11 gap-1.5 text-[13px] text-muted">
           <input type="checkbox" checked={i.auto} disabled={busy} onChange={(e) => onChange({ auto: e.target.checked })} className="size-4 accent-accent" />
           Auto
         </label>
@@ -281,12 +281,13 @@ function Row({
           aria-label={`Watch ${i.name}`}
           disabled={busy}
           onClick={() => onChange({ monitor: !i.monitor })}
-          className={`relative h-[26px] w-[44px] flex-none rounded-full transition-colors ${i.monitor ? "bg-st-up" : "bg-divider"}`}
+          className="flex flex-none items-center rounded-full touch:min-h-11"
         >
-          <span
-            aria-hidden="true"
-            className={`absolute top-[2px] h-[22px] w-[22px] rounded-full bg-white shadow transition-[left] ${i.monitor ? "left-[20px]" : "left-[2px]"}`}
-          />
+          <span aria-hidden="true" className={`relative h-[26px] w-[44px] rounded-full transition-colors ${i.monitor ? "bg-st-up" : "bg-divider"}`}>
+            <span
+              className={`absolute top-[2px] h-[22px] w-[22px] rounded-full bg-white shadow transition-[left] ${i.monitor ? "left-[20px]" : "left-[2px]"}`}
+            />
+          </span>
         </button>
       </span>
 
@@ -305,7 +306,7 @@ function Row({
           </ul>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {review.canUpdate && review.target ? (
-              <button type="button" onClick={() => void apply()} className="min-h-8 rounded-full bg-accent px-4 text-[13px] font-semibold text-on-accent hover:bg-accent-soft">
+              <button type="button" onClick={() => void apply()} className="min-h-8 touch:min-h-11 rounded-full bg-fill px-4 text-[13px] font-semibold text-on-accent hover:bg-fill-hover">
                 {review.autoOk ? `Update to ${review.target}` : `Update to ${review.target} anyway`}
               </button>
             ) : (
