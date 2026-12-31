@@ -48,10 +48,17 @@ export interface MachineUpdates {
   restartSince: number | null;
 }
 
+/** Every update that wants a restart moves the machine's own date forward, so this takes the earliest one since it last started. */
+const RESTART_SINCE =
+  "min by (node) (min_over_time((mesh_restart_since_seconds > on (node) group_left () max by (node) (last_over_time(node_boot_time_seconds[14d] @ end())))[30d:5m]))";
+
 export async function machineUpdates(base: string, fetchFn: typeof fetch = fetch): Promise<MachineUpdates[]> {
   const metrics = ["mesh_updates_waiting", "mesh_updates_security", "mesh_restart_since_seconds"];
-  const [waiting, security, restart] = (await Promise.all(metrics.map((m) => newest(base, m, fetchFn)))).map((r) => new Map(r.map((s) => [nodeOf(s), Number(s.value[1])])));
-  return [...waiting!].map(([node, n]) => ({ node, waiting: n, security: security!.get(node) ?? 0, restartSince: (restart!.get(node) ?? 0) * 1000 || null })).sort((a, b) => a.node.localeCompare(b.node));
+  const answers = await Promise.all([...metrics.map((m) => newest(base, m, fetchFn)), query(base, RESTART_SINCE, fetchFn)]);
+  const [waiting, security, restart, since] = answers.map((r) => new Map(r.map((s) => [nodeOf(s), Number(s.value[1])])));
+  return [...waiting!]
+    .map(([node, n]) => ({ node, waiting: n, security: security!.get(node) ?? 0, restartSince: restart!.get(node) ? (since!.get(node) ?? 0) * 1000 || null : null }))
+    .sort((a, b) => a.node.localeCompare(b.node));
 }
 
 const nodeOf = (s: Sample) => (s.metric.node ?? "?").toLowerCase();

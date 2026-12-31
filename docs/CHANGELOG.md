@@ -69,3 +69,4 @@
 - Containers: every container Docker lists is watched, new ones included. One that stays stopped, unhealthy or restarting for about five minutes shows up in the Inbox, unless a service check already covers it.
 - System updates: each machine reports how many updates wait and whether it needs a restart (through node-exporter). "Your week" shows both, and a needed restart is in the Inbox and on Automations.
 - deploy/machines: the jobs that run on core-01 and niflheim themselves (disk check, updates report, monthly practice restore), with setup.sh; each tells the hub when it went well. Woodpecker is switched off and no longer checked.
+- Restart needed: the date is when the first update asked for it, no longer moved forward by each later one (which also brought a dismissed notice back).

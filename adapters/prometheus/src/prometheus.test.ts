@@ -49,9 +49,14 @@ it("reads what the machines report about their jobs and updates", async () => {
     mesh_job_every_seconds: [[{ name: "Disk check", node: "Niflheim" }, 86400], [{ name: "Practice restore", node: "core-01" }, 2678400]],
     mesh_updates_waiting: [[{ node: "Niflheim" }, 35], [{ node: "core-01" }, 0]],
     mesh_updates_security: [[{ node: "Niflheim" }, 4]],
-    mesh_restart_since_seconds: [[{ node: "Niflheim" }, 1766642596], [{ node: "core-01" }, 0]],
+    // Niflheim's date moved with a later update; core-01 no longer needs a restart.
+    mesh_restart_since_seconds: [[{ node: "Niflheim" }, 1767161226], [{ node: "core-01" }, 0]],
+    earliest: [[{ node: "Niflheim" }, 1766642596], [{ node: "core-01" }, 1766600000]],
   };
-  const fetchFn: typeof fetch = async (input) => vec(values[/last_over_time\((\w+)/.exec(decodeURIComponent(String(input)))![1]!]!);
+  const fetchFn: typeof fetch = async (input) => {
+    const q = decodeURIComponent(String(input).split("query=")[1]!);
+    return vec(values[q.startsWith("min by") ? "earliest" : /last_over_time\((\w+)/.exec(q)![1]!]!);
+  };
   expect(await jobReports("http://prometheus:9090", fetchFn)).toEqual([
     { name: "Disk check", node: "niflheim", okAt: 1767160500_000, everyMs: 86_400_000 },
     { name: "Practice restore", node: "core-01", okAt: 0, everyMs: 2_678_400_000 },
