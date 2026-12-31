@@ -20,9 +20,12 @@
   --hub-muted: #6C6C70;
   --hub-accent: #0062CC;
   --hub-accent-soft: #004FA3;
+  --hub-fill: #0062CC;
+  --hub-fill-hover: #004FA3;
   --hub-on-accent: #FFFFFF;
   --hub-hood: #2C2C2E;
   --hub-hood-lit: #48484A;
+  --hub-edge: #7C7C81;
   --hub-failed: #D70015;
   color-scheme: light;
 }
@@ -36,8 +39,11 @@
     --hub-muted: #98989F;
     --hub-accent: #0A84FF;
     --hub-accent-soft: #409CFF;
+    --hub-fill: #0A74E4;
+    --hub-fill-hover: #0A69CF;
     --hub-hood: #636366;
     --hub-hood-lit: #8E8E93;
+    --hub-edge: #6E6E73;
     --hub-failed: #FF453A;
     color-scheme: dark;
   }
@@ -74,17 +80,17 @@ form { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-r
 label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--hub-text-soft); }
 input {
   width: 100%; min-height: 44px; padding: 0 12px;
-  border: 0; border-radius: 10px;
+  border: 1px solid var(--hub-edge); border-radius: 10px;
   background: var(--hub-raised); color: var(--hub-text);
   font: inherit; font-size: 16px; /* 16px: below it, iOS zooms in on focus */
 }
 button {
   min-height: 44px; margin-top: 4px;
   border: 0; border-radius: 999px;
-  background: var(--hub-accent); color: var(--hub-on-accent);
+  background: var(--hub-fill); color: var(--hub-on-accent);
   font: inherit; font-weight: 600; cursor: pointer;
 }
-button:hover:not(:disabled) { background: var(--hub-accent-soft); }
+button:hover:not(:disabled) { background: var(--hub-fill-hover); }
 button:disabled { opacity: 0.6; cursor: default; }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--hub-accent) 55%, transparent); outline-offset: 1px; }
 
